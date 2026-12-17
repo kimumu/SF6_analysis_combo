@@ -1,0 +1,11 @@
+{
+  "capture_method": "unknown",
+  "obs_version": null,
+  "encoder": null,
+  "battle_version": null,
+  "hud_language": null,
+  "replay_speed": null,
+  "both_input_histories": null,
+  "damage_display": null,
+  "notes": "確認できた値だけ記入する。実測OBS統計ではなく収録者による注釈。"
+}

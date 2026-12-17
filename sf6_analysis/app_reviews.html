@@ -1,0 +1,138 @@
+<section id="reviews" aria-label="Codex解析">
+  <div class="card rv-head">
+    <div class="rv-toolbar">
+      <button id="cpOpen" class="primary" aria-pressed="false">複数試合を比較</button>
+      <label id="rvSingle"><strong>試合</strong><select id="rvMatch" aria-label="保存した試合"></select></label>
+      <span id="rvMeta"></span>
+      <div class="rv-tools">
+        <button id="rvBatchOpen" hidden aria-controls="rvBatch" aria-expanded="false">録画フォルダから一括依頼</button>
+        <button id="rvImport">解析JSONを読み込む（複数可）</button>
+        <input hidden id="rvInput" type="file" multiple accept=".json,application/json">
+        <button id="rvDownload" disabled>JSON保存</button>
+        <button id="rvCsv" disabled>場面CSV保存</button>
+      </div>
+    </div>
+    <p id="rvSummary"></p>
+    <p role="status" id="rvStatus" hidden></p>
+  </div>
+  <section id="rvBatch" class="card" hidden aria-label="録画フォルダから一括依頼">
+    <div class="rv-toolbar">
+      <h2>録画フォルダから一括依頼</h2>
+      <div class="rv-tools"><button id="rvBatchRefresh">解析結果を再読み込み</button><button id="rvBatchClose">閉じる</button></div>
+    </div>
+    <p>1試合1ファイル。選んだフォルダ直下のMP4・WebMから解析済みと重複を除きます。自分とプロは分けて指定してください。</p>
+    <div class="rv-toolbar">
+      <input id="rvBatchFolder" type="text" aria-label="録画フォルダのパス" placeholder="空欄なら ビデオ ＼ Captures" autocomplete="off">
+      <button id="rvBatchPick">フォルダを選ぶ</button>
+    </div>
+    <div class="rv-toolbar">
+      <label>区分<select id="rvBatchRole"><option>自分</option><option>プロ</option><option>その他</option></select></label>
+      <label>対象選手<select id="rvBatchPlayer"><option value="自動">映像から判別</option><option>P1</option><option>P2</option></select></label>
+      <label>使用キャラ<input type="text" id="rvBatchChar" value="舞" size="9" maxlength="40"></label>
+      <label><input id="rvBatchOnly" type="checkbox" checked>SF6の名前で始まる録画のみ</label>
+      <button id="rvBatchScan" class="primary">未解析の動画を確認</button>
+    </div>
+    <p role="status" id="rvBatchStatus">この段階では端末内で一覧を作るだけです。録画が完了してから確認してください。</p>
+    <div id="rvBatchList"></div>
+    <div id="rvBatchRequest" hidden>
+      <p>下の依頼文を動画理解が使えるCodexのチャットに貼り付けて送信してください。解析時には対象動画がサービスに送信されることがあります。</p>
+      <div class="rv-toolbar">
+        <textarea id="rvBatchPrompt" readonly rows="3" aria-label="一括解析の依頼文"></textarea>
+        <button id="rvBatchCopy" class="primary">依頼文をコピー</button>
+      </div>
+    </div>
+  </section>
+  <div class="card" hidden id="rvEmpty">
+    <h2>Codexで解析した対戦を開く</h2>
+    <p>「解析JSONを読み込む」から、元動画に対応するJSONを選んでください。</p>
+    <p>録画が「ビデオ」内の Captures またはプロジェクトの videos にあれば自動で照合します。別の場所からも選べます。</p>
+  </div>
+  <section id="cpPanel" hidden aria-label="複数試合の比較">
+    <div class="card cp-settings">
+      <div class="rv-toolbar">
+        <h2>自分とプロの比較</h2>
+        <span id="cpSize" aria-live="polite"></span>
+        <div class="rv-tools">
+          <label>画面位置<select id="cpZone" aria-label="比較する画面位置"></select></label>
+          <button id="cpCsv">比較CSV保存</button>
+        </div>
+      </div>
+      <details id="cpSelection"><summary>対象試合を選ぶ</summary>
+        <div id="cpMatches"></div>
+        <button id="cpDefault">JSONの区分に戻す</button>
+      </details>
+      <p id="cpWarning" role="status" hidden></p>
+    </div>
+    <nav id="cpTabs" class="cb-nav" aria-label="比較項目"></nav>
+    <div class="card cp-results">
+      <div class="rv-toolbar">
+        <label id="cpClass">分類<select id="cpDimension" aria-label="比較の分類"></select></label>
+        <span id="cpExplanation"></span>
+      </div>
+      <p id="cpHint"></p>
+      <div id="cpEvidence" hidden></div>
+      <div class="cp-scroll"><table id="cpTable" aria-label="自分とプロの集計"></table></div>
+      <p id="cpFoot">平均は記録のある試合の合計 ÷ その総ラウンド数。位置で絞ってもラウンド数は同じです。割合は全試合の該当件数 ÷ 対象件数です。※ は未確認分を除いた値です。</p>
+    </div>
+  </section>
+  <div id="cbViews" hidden>
+    <nav class="cb-nav" aria-label="振り返りの種類">
+      <button id="cbEvents">場面解説</button>
+      <button id="cbRates">成功率・被弾率</button>
+      <button id="cbDamage">与ダメージ</button>
+      <button id="cbTaken">被ダメージ</button>
+      <button id="cbWake">起き攻め</button>
+      <button id="cbDefense">被起き攻め</button>
+      <button id="cbDrive">ドライブゲージ</button>
+      <button id="cbBurn">バーンアウト</button>
+    </nav>
+    <section id="cbPanel" class="card" hidden aria-label="詳細集計">
+      <div class="cb-controls" id="cbControls"></div>
+      <div class="cb-dashboard">
+        <div id="cbTotals" aria-live="polite"></div>
+        <div id="cbPlot"></div>
+      </div>
+      <p id="cbCoverage"></p>
+    </section>
+  </div>
+  <div class="rv-layout" id="rvBody" hidden>
+    <div class="card rv-player">
+      <div class="video-wrap">
+        <video id="rvVideo" controls playsinline preload="auto" aria-label="対戦リプレイ"></video>
+        <span id="rvMissing" hidden>元動画を選択してください</span>
+      </div>
+      <div id="rvTrack" aria-label="場面タイムライン"></div>
+      <div class="rv-toolbar rv-controls">
+        <output id="rvClock">00:00.0</output>
+        <button id="rvPlay" class="primary">区間再生</button>
+        <label><input type="checkbox" id="rvLoop">反復</label>
+        <select id="rvRate" aria-label="再生速度"><option value=".25">0.25倍</option><option value=".5">0.5倍</option><option value=".75">0.75倍</option><option value="1" selected>1倍</option><option value="1.5">1.5倍</option></select>
+        <div class="rv-tools"><button id="rvPrev">前の場面</button><button id="rvNext">次の場面</button></div>
+      </div>
+      <div id="rvDetail"></div>
+      <div class="rv-source">
+        <span id="rvFile"></span>
+        <button id="rvAttach">元動画を選び直す</button>
+        <input hidden type="file" id="rvMedia" accept=".webm,.mp4">
+      </div>
+    </div>
+    <section class="card rv-sidebar">
+      <div class="rv-toolbar"><h2 id="rvHeading">場面一覧</h2><span id="rvCount"></span><label id="rvCompareLabel" class="rv-tools"><input id="rvCompare" type="checkbox">比較のみ</label><label><input id="rvFollow" type="checkbox" checked>再生に追従</label></div>
+      <div class="rv-filters" id="rvSceneFilters">
+        <select id="rvRound" aria-label="ラウンド"></select>
+        <select id="rvCategory" aria-label="分析項目"></select>
+        <select id="rvRating" aria-label="評価"></select>
+        <select id="rvZone" aria-label="画面位置"></select>
+        <button id="rvReset">解除</button>
+      </div>
+      <input id="rvSearch" type="search" aria-label="場面を検索" placeholder="技名や解説で検索　例：弱忍蜂、投げ">
+      <div id="rvList" aria-label="場面を選ぶ"></div>
+      <small id="rvHint">注目場面の抜粋です。件数は試合全体の成功率を表しません。</small>
+    </section>
+  </div>
+  <details class="rv-guide"><summary>Codex連携の使い方</summary>
+    <p>Codexに元動画とプロジェクト内の docs/codex_review.md を指定して解析を依頼し、受け取ったJSONを読み込みます。アプリからのAI呼び出しや外部送信はありません。</p>
+    <p>複数のJSONをまとめて読み込めます。同じ元動画の解析は上書きされ、1試合として扱います。比較では試合ごとに自分・プロ・除外を指定できます。「自分が端」は各列の分析対象選手が端にいる状態です。</p>
+    <p>場面を選んで「区間再生」。比較先のボタンで、同じ状況の別の試合へ移動できます。数値は表示を読み取れた場面のみで、代替案には未検証の提案を含みます。</p>
+  </details>
+</section>

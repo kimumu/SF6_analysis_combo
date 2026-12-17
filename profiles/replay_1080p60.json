@@ -1,0 +1,162 @@
+{
+  "schema_version": "1.0",
+  "profile_id": "sf6_replay_1080p",
+  "profile_version": "0.2.0",
+  "base_resolution": [
+    1920,
+    1080
+  ],
+  "allow_uniform_scaling": false,
+  "min_roi_size": [
+    4,
+    4
+  ],
+  "hud_language": "ja",
+  "verification_status": "label_anchors_from_development_sample; field_accuracy_not_validated",
+  "fields": {
+    "p1_damage": {
+      "kind": "number",
+      "rect": [
+        669,
+        174,
+        724,
+        202
+      ],
+      "direction": "left_to_right",
+      "group": "damage",
+      "segments": null
+    },
+    "p1_combo_damage": {
+      "kind": "number",
+      "rect": [
+        664,
+        199,
+        724,
+        230
+      ],
+      "direction": "left_to_right",
+      "group": "combo_damage",
+      "segments": null
+    },
+    "p2_damage": {
+      "kind": "number",
+      "rect": [
+        1136,
+        174,
+        1185,
+        202
+      ],
+      "direction": "left_to_right",
+      "group": "damage",
+      "segments": null
+    },
+    "p2_combo_damage": {
+      "kind": "number",
+      "rect": [
+        1136,
+        199,
+        1185,
+        230
+      ],
+      "direction": "left_to_right",
+      "group": "combo_damage",
+      "segments": null
+    },
+    "p1_hp": {
+      "kind": "hp",
+      "rect": [
+        291,
+        58,
+        875,
+        80
+      ],
+      "direction": "right_to_left",
+      "group": "",
+      "segments": null
+    },
+    "p2_hp": {
+      "kind": "hp",
+      "rect": [
+        1038,
+        58,
+        1610,
+        80
+      ],
+      "direction": "left_to_right",
+      "group": "",
+      "segments": null
+    },
+    "p1_drive": {
+      "kind": "drive",
+      "rect": [
+        560,
+        96,
+        895,
+        124
+      ],
+      "direction": "left_to_right",
+      "group": "",
+      "segments": 6
+    },
+    "p2_drive": {
+      "kind": "drive",
+      "rect": [
+        1030,
+        96,
+        1360,
+        124
+      ],
+      "direction": "right_to_left",
+      "group": "",
+      "segments": 6
+    },
+    "p1_sa": {
+      "kind": "sa",
+      "rect": [
+        90,
+        960,
+        430,
+        1025
+      ],
+      "direction": "left_to_right",
+      "group": "",
+      "segments": 3
+    },
+    "p2_sa": {
+      "kind": "sa",
+      "rect": [
+        1490,
+        960,
+        1860,
+        1025
+      ],
+      "direction": "right_to_left",
+      "group": "",
+      "segments": 3
+    }
+  },
+  "anchors": [
+    {
+      "id": "damage_label",
+      "rect": [
+        925,
+        174,
+        995,
+        198
+      ],
+      "template": "assets/replay_hud_labels_v1/damage_label.png",
+      "min_score": 0.9
+    },
+    {
+      "id": "combo_label",
+      "rect": [
+        900,
+        201,
+        1021,
+        227
+      ],
+      "template": "assets/replay_hud_labels_v1/combo_label.png",
+      "min_score": 0.9
+    }
+  ]
+}

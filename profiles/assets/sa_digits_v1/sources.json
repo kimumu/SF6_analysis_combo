@@ -1,0 +1,122 @@
+[
+  {
+    "template": "p1_0.png",
+    "level": 0,
+    "player": "p1",
+    "source": "analysis/sa_development/round_500.png",
+    "source_sha256": "bb7ae145c586d5eafac23cb0b316dc34469a37dc14c127efb62b5a7f747d54be",
+    "source_rect": [
+      98,
+      962,
+      138,
+      1028
+    ],
+    "label_basis": "visual inspection of development material; not held-out evaluation",
+    "mask_method": "sa.digit_mask: white HSV; remove disconnected components <= min(20 px, 2.5% of largest)"
+  },
+  {
+    "template": "p2_0.png",
+    "level": 0,
+    "player": "p2",
+    "source": "analysis/sa_development/round_500.png",
+    "source_sha256": "bb7ae145c586d5eafac23cb0b316dc34469a37dc14c127efb62b5a7f747d54be",
+    "source_rect": [
+      1782,
+      962,
+      1822,
+      1028
+    ],
+    "label_basis": "visual inspection of development material; not held-out evaluation",
+    "mask_method": "sa.digit_mask: white HSV; remove disconnected components <= min(20 px, 2.5% of largest)"
+  },
+  {
+    "template": "p1_1.png",
+    "level": 1,
+    "player": "p1",
+    "source": "capture_samples/1080P/screenshots/sa_level_1.png",
+    "source_sha256": "c4c8f03df44e7b7ad9baa009d830daef6c064c586a77c645c18c2b6c55d30e51",
+    "source_rect": [
+      98,
+      962,
+      138,
+      1028
+    ],
+    "label_basis": "visual inspection of development material; not held-out evaluation",
+    "mask_method": "sa.digit_mask: white HSV; remove disconnected components <= min(20 px, 2.5% of largest)"
+  },
+  {
+    "template": "p2_1.png",
+    "level": 1,
+    "player": "p2",
+    "source": "capture_samples/1080P/screenshots/sa_level_1.png",
+    "source_sha256": "c4c8f03df44e7b7ad9baa009d830daef6c064c586a77c645c18c2b6c55d30e51",
+    "source_rect": [
+      1782,
+      962,
+      1822,
+      1028
+    ],
+    "label_basis": "visual inspection of development material; not held-out evaluation",
+    "mask_method": "sa.digit_mask: white HSV; remove disconnected components <= min(20 px, 2.5% of largest)"
+  },
+  {
+    "template": "p1_2.png",
+    "level": 2,
+    "player": "p1",
+    "source": "capture_samples/1080P/screenshots/sa_level_2_partial.png",
+    "source_sha256": "b113d969b0bf9ff3bc856b52bd8ed85196a107c172ac0a302a620debba0c415f",
+    "source_rect": [
+      98,
+      962,
+      138,
+      1028
+    ],
+    "label_basis": "visual inspection of development material; not held-out evaluation",
+    "mask_method": "sa.digit_mask: white HSV; remove disconnected components <= min(20 px, 2.5% of largest)"
+  },
+  {
+    "template": "p2_2.png",
+    "level": 2,
+    "player": "p2",
+    "source": "capture_samples/1080P/screenshots/sa_level_2_partial.png",
+    "source_sha256": "b113d969b0bf9ff3bc856b52bd8ed85196a107c172ac0a302a620debba0c415f",
+    "source_rect": [
+      1782,
+      962,
+      1822,
+      1028
+    ],
+    "label_basis": "visual inspection of development material; not held-out evaluation",
+    "mask_method": "sa.digit_mask: white HSV; remove disconnected components <= min(20 px, 2.5% of largest)"
+  },
+  {
+    "template": "p1_3.png",
+    "level": 3,
+    "player": "p1",
+    "source": "analysis/hp_development/frame_0000.png",
+    "source_sha256": "e9ae12aca4540b842866922b7e254cf53643287a8d4b383d116b5f902f2a075d",
+    "source_rect": [
+      98,
+      962,
+      138,
+      1028
+    ],
+    "label_basis": "visual inspection of development material; not held-out evaluation",
+    "mask_method": "sa.digit_mask: white HSV; remove disconnected components <= min(20 px, 2.5% of largest)"
+  },
+  {
+    "template": "p2_3.png",
+    "level": 3,
+    "player": "p2",
+    "source": "analysis/hp_development/frame_0000.png",
+    "source_sha256": "e9ae12aca4540b842866922b7e254cf53643287a8d4b383d116b5f902f2a075d",
+    "source_rect": [
+      1782,
+      962,
+      1822,
+      1028
+    ],
+    "label_basis": "visual inspection of development material; not held-out evaluation",
+    "mask_method": "sa.digit_mask: white HSV; remove disconnected components <= min(20 px, 2.5% of largest)"
+  }
+]

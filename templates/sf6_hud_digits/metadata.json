@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "description": "Digit templates for SF6 HUD damage and combo damage recognition.",
+  "base_resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "groups": {
+    "damage": {
+      "status": "templates_not_collected"
+    },
+    "combo_damage": {
+      "status": "templates_not_collected"
+    },
+    "default": {
+      "status": "optional_fallback"
+    }
+  }
+}

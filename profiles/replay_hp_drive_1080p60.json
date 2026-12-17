@@ -1,0 +1,704 @@
+{
+  "schema_version": "1.0",
+  "profile_id": "sf6_training_hp_drive_1080p",
+  "profile_version": "0.2",
+  "base_resolution": [
+    1920,
+    1080
+  ],
+  "allow_uniform_scaling": false,
+  "min_roi_size": [
+    4,
+    4
+  ],
+  "hud_language": "ja",
+  "verification_status": "development_scanline_calibration_only; not_independent_accuracy_validation",
+  "fields": {
+    "p1_damage": {
+      "kind": "number",
+      "rect": [
+        669,
+        174,
+        724,
+        202
+      ],
+      "direction": "left_to_right",
+      "group": "damage",
+      "segments": null
+    },
+    "p1_combo_damage": {
+      "kind": "number",
+      "rect": [
+        664,
+        199,
+        724,
+        230
+      ],
+      "direction": "left_to_right",
+      "group": "combo_damage",
+      "segments": null
+    },
+    "p2_damage": {
+      "kind": "number",
+      "rect": [
+        1136,
+        174,
+        1185,
+        202
+      ],
+      "direction": "left_to_right",
+      "group": "damage",
+      "segments": null
+    },
+    "p2_combo_damage": {
+      "kind": "number",
+      "rect": [
+        1136,
+        199,
+        1185,
+        230
+      ],
+      "direction": "left_to_right",
+      "group": "combo_damage",
+      "segments": null
+    },
+    "p1_hp": {
+      "kind": "hp",
+      "rect": [
+        168,
+        60,
+        875,
+        100
+      ],
+      "direction": "right_to_left",
+      "group": "",
+      "segments": null,
+      "hp_model": {
+        "version": "scanline_v1",
+        "scanlines": [
+          [
+            88,
+            188,
+            865
+          ],
+          [
+            89,
+            189,
+            865
+          ],
+          [
+            90,
+            189,
+            866
+          ]
+        ],
+        "border_rects": [
+          [
+            195,
+            61,
+            840,
+            65
+          ],
+          [
+            195,
+            94,
+            840,
+            98
+          ]
+        ],
+        "current_hsv": [
+          [
+            145,
+            60,
+            65,
+            179,
+            255,
+            255
+          ],
+          [
+            0,
+            60,
+            65,
+            12,
+            255,
+            255
+          ]
+        ],
+        "depleted_hsv": [
+          [
+            18,
+            60,
+            45,
+            40,
+            255,
+            255
+          ],
+          [
+            0,
+            0,
+            0,
+            179,
+            255,
+            60
+          ]
+        ],
+        "border_hsv": [
+          [
+            0,
+            0,
+            171,
+            179,
+            149,
+            255
+          ]
+        ],
+        "min_border_fraction": 0.97,
+        "max_unknown_fraction": 0.025,
+        "max_misfit_fraction": 0.01,
+        "max_boundary_uncertainty": 0.015,
+        "max_row_spread": 0.01
+      }
+    },
+    "p2_hp": {
+      "kind": "hp",
+      "rect": [
+        1047,
+        60,
+        1753,
+        100
+      ],
+      "direction": "left_to_right",
+      "group": "",
+      "segments": null,
+      "hp_model": {
+        "version": "scanline_v1",
+        "scanlines": [
+          [
+            88,
+            1057,
+            1731
+          ],
+          [
+            89,
+            1056,
+            1731
+          ],
+          [
+            90,
+            1055,
+            1730
+          ]
+        ],
+        "border_rects": [
+          [
+            1080,
+            61,
+            1720,
+            65
+          ],
+          [
+            1080,
+            94,
+            1720,
+            98
+          ]
+        ],
+        "current_hsv": [
+          [
+            85,
+            60,
+            65,
+            135,
+            255,
+            255
+          ]
+        ],
+        "depleted_hsv": [
+          [
+            18,
+            60,
+            45,
+            40,
+            255,
+            255
+          ],
+          [
+            0,
+            0,
+            0,
+            179,
+            255,
+            60
+          ]
+        ],
+        "border_hsv": [
+          [
+            0,
+            0,
+            171,
+            179,
+            149,
+            255
+          ]
+        ],
+        "min_border_fraction": 0.97,
+        "max_unknown_fraction": 0.025,
+        "max_misfit_fraction": 0.01,
+        "max_boundary_uncertainty": 0.015,
+        "max_row_spread": 0.01
+      }
+    },
+    "p1_drive": {
+      "rect": [
+        555,
+        110,
+        900,
+        138
+      ],
+      "direction": "right_to_left",
+      "drive_model": {
+        "version": "cells_v2",
+        "normal_rows": [
+          [
+            123,
+            [
+              [
+                568,
+                610
+              ],
+              [
+                624,
+                666
+              ],
+              [
+                680,
+                721
+              ],
+              [
+                734,
+                776
+              ],
+              [
+                789,
+                831
+              ],
+              [
+                843,
+                885
+              ]
+            ]
+          ],
+          [
+            124,
+            [
+              [
+                570,
+                612
+              ],
+              [
+                626,
+                668
+              ],
+              [
+                680,
+                722
+              ],
+              [
+                736,
+                777
+              ],
+              [
+                790,
+                832
+              ],
+              [
+                844,
+                886
+              ]
+            ]
+          ],
+          [
+            125,
+            [
+              [
+                570,
+                612
+              ],
+              [
+                626,
+                668
+              ],
+              [
+                680,
+                722
+              ],
+              [
+                736,
+                778
+              ],
+              [
+                790,
+                832
+              ],
+              [
+                844,
+                886
+              ]
+            ]
+          ]
+        ],
+        "burnout_rows": [
+          [
+            123,
+            [
+              [
+                568,
+                886
+              ]
+            ]
+          ],
+          [
+            124,
+            [
+              [
+                569,
+                887
+              ]
+            ]
+          ],
+          [
+            125,
+            [
+              [
+                570,
+                888
+              ]
+            ]
+          ]
+        ],
+        "burnout_border_rows": [
+          121,
+          131
+        ],
+        "filled_hsv": [
+          [
+            10,
+            170,
+            75,
+            65,
+            255,
+            255
+          ]
+        ],
+        "empty_hsv": [
+          [
+            0,
+            0,
+            0,
+            179,
+            255,
+            55
+          ],
+          [
+            0,
+            0,
+            56,
+            179,
+            150,
+            145
+          ]
+        ],
+        "recovery_hsv": [
+          [
+            0,
+            0,
+            125,
+            179,
+            65,
+            255
+          ]
+        ],
+        "burnout_empty_hsv": [
+          [
+            0,
+            0,
+            0,
+            179,
+            255,
+            119
+          ]
+        ],
+        "silver_border_hsv": [
+          [
+            0,
+            0,
+            215,
+            179,
+            65,
+            255
+          ]
+        ],
+        "min_border": 0.9,
+        "min_recovery": 0.06,
+        "max_unknown": 0.05,
+        "max_misfit": 0.04,
+        "max_uncertainty": 0.04,
+        "max_row_spread": 0.02,
+        "max_gap_active": 0.8,
+        "max_gap_brightness_ratio": 0.9,
+        "boundary_noise_px": 3,
+        "max_stock_uncertainty": 0.16
+      }
+    },
+    "p2_drive": {
+      "rect": [
+        1020,
+        110,
+        1365,
+        138
+      ],
+      "direction": "left_to_right",
+      "drive_model": {
+        "version": "cells_v2",
+        "normal_rows": [
+          [
+            123,
+            [
+              [
+                1035,
+                1077
+              ],
+              [
+                1089,
+                1132
+              ],
+              [
+                1144,
+                1186
+              ],
+              [
+                1199,
+                1240
+              ],
+              [
+                1254,
+                1296
+              ],
+              [
+                1310,
+                1352
+              ]
+            ]
+          ],
+          [
+            124,
+            [
+              [
+                1034,
+                1076
+              ],
+              [
+                1086,
+                1130
+              ],
+              [
+                1143,
+                1184
+              ],
+              [
+                1196,
+                1240
+              ],
+              [
+                1252,
+                1294
+              ],
+              [
+                1309,
+                1351
+              ]
+            ]
+          ],
+          [
+            125,
+            [
+              [
+                1034,
+                1076
+              ],
+              [
+                1087,
+                1130
+              ],
+              [
+                1142,
+                1184
+              ],
+              [
+                1196,
+                1239
+              ],
+              [
+                1252,
+                1294
+              ],
+              [
+                1308,
+                1349
+              ]
+            ]
+          ]
+        ],
+        "burnout_rows": [
+          [
+            123,
+            [
+              [
+                1034,
+                1352
+              ]
+            ]
+          ],
+          [
+            124,
+            [
+              [
+                1033,
+                1351
+              ]
+            ]
+          ],
+          [
+            125,
+            [
+              [
+                1032,
+                1350
+              ]
+            ]
+          ]
+        ],
+        "burnout_border_rows": [
+          121,
+          131
+        ],
+        "filled_hsv": [
+          [
+            10,
+            170,
+            75,
+            65,
+            255,
+            255
+          ]
+        ],
+        "empty_hsv": [
+          [
+            0,
+            0,
+            0,
+            179,
+            255,
+            55
+          ],
+          [
+            0,
+            0,
+            56,
+            179,
+            150,
+            145
+          ]
+        ],
+        "recovery_hsv": [
+          [
+            0,
+            0,
+            125,
+            179,
+            65,
+            255
+          ]
+        ],
+        "burnout_empty_hsv": [
+          [
+            0,
+            0,
+            0,
+            179,
+            255,
+            119
+          ]
+        ],
+        "silver_border_hsv": [
+          [
+            0,
+            0,
+            215,
+            179,
+            65,
+            255
+          ]
+        ],
+        "min_border": 0.9,
+        "min_recovery": 0.06,
+        "max_unknown": 0.05,
+        "max_misfit": 0.04,
+        "max_uncertainty": 0.04,
+        "max_row_spread": 0.02,
+        "max_gap_active": 0.8,
+        "max_gap_brightness_ratio": 0.9,
+        "boundary_noise_px": 3,
+        "max_stock_uncertainty": 0.16
+      }
+    },
+    "p1_sa": {
+      "kind": "sa",
+      "rect": [
+        90,
+        960,
+        430,
+        1025
+      ],
+      "direction": "left_to_right",
+      "group": "",
+      "segments": 3
+    },
+    "p2_sa": {
+      "kind": "sa",
+      "rect": [
+        1490,
+        960,
+        1860,
+        1025
+      ],
+      "direction": "right_to_left",
+      "group": "",
+      "segments": 3
+    }
+  },
+  "anchors": [
+    {
+      "id": "damage_label",
+      "rect": [
+        925,
+        174,
+        995,
+        198
+      ],
+      "template": "assets/replay_hud_labels_v1/damage_label.png",
+      "min_score": 0.9
+    },
+    {
+      "id": "combo_label",
+      "rect": [
+        900,
+        201,
+        1021,
+        227
+      ],
+      "template": "assets/replay_hud_labels_v1/combo_label.png",
+      "min_score": 0.9
+    }
+  ]
+}
