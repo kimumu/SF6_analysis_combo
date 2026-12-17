@@ -65,6 +65,7 @@ function setupBatch(api) {
   const pick=$('rvBatchPick'), scan=$('rvBatchScan'), message=$('rvBatchStatus');
   const list=$('rvBatchList'), request=$('rvBatchRequest'), prompt=$('rvBatchPrompt');
   const role=$('rvBatchRole'), player=$('rvBatchPlayer'), character=$('rvBatchChar'), only=$('rvBatchOnly');
+  const auto=$('rvBatchAuto');
   const fields=[folder,role,player,character,only];
   toggle.hidden=false;
   toggle.onclick=()=>{
@@ -81,7 +82,7 @@ function setupBatch(api) {
   }
   for(const field of fields) field.oninput=reset;
   async function run(action) {
-    const buttons=[pick,scan,...fields];
+    const buttons=[pick,scan,auto,...fields];
     for(const b of buttons) b.disabled=true;
     try { await action(); }
     catch(error) {message.textContent=error.message;}
@@ -94,10 +95,17 @@ function setupBatch(api) {
     if(result.folder) folder.value=result.folder;
     reset();
   });
-  scan.onclick=()=>run(async()=>{
+  scan.onclick=()=>run(()=>checkFolder(false));
+  auto.onclick=()=>run(()=>checkFolder(true));
+  async function checkFolder(autoReplays) {
+    if(autoReplays) {
+      role.value='自分';
+      player.value='自動';
+      folder.value='';
+    }
     reset();
     message.textContent='録画の長さと内容の重複を確認中です。大きな動画は時間がかかります。';
-    const data={folder:folder.value.trim(),role:role.value,player:player.value,
+    const data={auto_replays:autoReplays,folder:folder.value.trim(),role:role.value,player:player.value,
       character:character.value.trim(),sf6_only:only.checked};
     const result=await (await api('/api/reviews/prepare','POST',data)).json();
     folder.value=result.folder;
@@ -131,7 +139,7 @@ function setupBatch(api) {
     if(result.pending) updateRequest();
     else message.textContent=count ? count+'件を確認。新しい解析対象はありません。' :
       '該当する動画がありません。保存場所、ファイル名の条件、録画形式を確認してください。';
-  });
+  }
   $('rvBatchCopy').onclick=async()=>{
     try {
       await navigator.clipboard.writeText(prompt.value);

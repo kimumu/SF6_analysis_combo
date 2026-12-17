@@ -224,7 +224,7 @@ class AppState:
 
 def make_server(root: Path, output: Path, port=0):
     state, token = AppState(root, output), secrets.token_urlsafe(32)
-    reviews = ReviewLibrary(state.output, [state.root / "videos", Path.home() / "Videos" / "Captures"])
+    reviews = ReviewLibrary(state.output, [state.root / "videos", review_batch.DEFAULT, review_batch.AUTO_REPLAYS])
     folder_lock = threading.Lock()
     range_lock = threading.Lock()
     antiair_lock = threading.Lock()
@@ -577,8 +577,13 @@ def make_server(root: Path, output: Path, port=0):
                         if parsed.path.endswith("/folder"):
                             self.send({"folder": review_batch.choose_folder()})
                         else:
+                            folder = data.get("folder") or str(review_batch.DEFAULT)
+                            if data.get("auto_replays") is True:
+                                if not review_batch.AUTO_REPLAYS.is_dir():
+                                    raise ValueError("自動録画がありません。先に「SF6 直近1試合を録画.cmd」を実行してください。")
+                                folder = str(review_batch.AUTO_REPLAYS)
                             result = review_batch.prepare(
-                                reviews, data.get("folder") or str(review_batch.DEFAULT),
+                                reviews, folder,
                                 role=data.get("role"), player=data.get("player"),
                                 character=data.get("character"), sf6_only=data.get("sf6_only"))
                             if result["batch"]:

@@ -1,1 +1,1 @@
-"""Offline recording-quality inspection; OBS control is a later stage."""
+"""Replay recording, OBS controls and offline video quality checks."""

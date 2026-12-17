@@ -16,6 +16,7 @@ from .provenance import file_hash, json_hash
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT = Path.home() / "Videos" / "Captures"
+AUTO_REPLAYS = DEFAULT / "SF6"
 SUFFIXES = {".mp4", ".webm"}
 RECORDING = re.compile(r"^(?:street[ _-]*fighter[ _-]*6|sf6|ストリートファイター6|スト6)", re.I)
 
@@ -176,7 +177,7 @@ def main():
     save.add_argument("id")
     save.add_argument("result", type=Path)
     args = cli.parse_args()
-    reviews = ReviewLibrary(ROOT / "analysis" / "app_runs", [ROOT / "videos", DEFAULT])
+    reviews = ReviewLibrary(ROOT / "analysis" / "app_runs", [ROOT / "videos", DEFAULT, AUTO_REPLAYS])
     try:
         if args.command == "scan":
             result = prepare(reviews, str(args.folder.absolute()), role=args.role, player=args.player,

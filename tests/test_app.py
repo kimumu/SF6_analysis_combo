@@ -137,6 +137,16 @@ def test_review_folder_requires_auth_and_skips_non_sf6(server, tmp_path, monkeyp
     data = dict(folder=str(tmp_path), role="自分", player="自動", character="舞", sf6_only=True)
     status, result = request(server, "POST", scan, json.dumps(data).encode(), headers)
     assert status == 200 and json.loads(result)["items"] == []
+    saved = tmp_path / "SF6"
+    monkeypatch.setattr(review_batch, "AUTO_REPLAYS", saved)
+    data["auto_replays"] = True
+    assert request(server, "POST", scan, json.dumps(data).encode(), headers)[0] == 400
+    saved.mkdir()
+    (saved / "_recording").mkdir()
+    (saved / "_recording" / "SF6 incomplete.mp4").touch()
+    status, response = request(server, "POST", scan, json.dumps(data).encode(), headers)
+    assert status == 200 and json.loads(response)["folder"] == str(saved)
+    assert json.loads(response)["items"] == []
 
 
 def test_codex_review_import_media_and_no_frame_job(server, tmp_path, monkeypatch):
