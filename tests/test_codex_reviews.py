@@ -34,6 +34,65 @@ def detailed():
     return doc
 
 
+def with_setplay():
+    doc = detailed()
+    c = doc["combat"]
+    c["setplay_coverage"] = "全件"
+    c["damage"].insert(0, dict(c["damage"][0], id="d0", phase="立ち回り", start_s=0.01,
+                               end_s=0.6, moves=["強龍炎舞", "強飛翔龍炎陣"]))
+    c["wakeups"][0].update(
+        knockdown="強飛翔龍炎陣", advantage_f=30, zone="相手が端",
+        setplay=dict(source_id="d0", entry="技空振り", choice="屈中P空振り → ガード",
+                     remaining_f=4, recovery="後方", frame_basis="表示確認", execution="対象外",
+                     assessment="適切", reason="無敵技を警戒して端を維持", alternative="ガードが続けば再度投げ"))
+    doc["events"][0]["category"] = "セットプレイ選択"
+    return doc
+
+
+def test_setplay_save_and_legacy(tmp_path):
+    lib = ReviewLibrary(tmp_path, [])
+    doc = with_setplay()
+    assert lib.read(lib.save(doc)) == doc
+    row = doc["combat"]["wakeups"][0]
+    del row["advantage_f"]
+    row["setplay"].update(source_id=None, frame_basis="不明", assessment="判断保留")
+    assert validate_review(doc) == doc
+    assert validate_review(detailed()) == detailed()
+
+
+@pytest.mark.parametrize("change", [
+    {"assessment": "ヒット"}, {"remaining_f": True}, {"frame_basis": "不明"},
+    {"execution": "重ね成立"}, {"reason": ""}, {"alternative": ""},
+    {"source_id": "d1"}, {"source_id": []}, {"source_id": "missing"}, {"choice": "長"*121},
+])
+def test_setplay_rejects_bad_choices(change):
+    doc = with_setplay()
+    doc["combat"]["wakeups"][0]["setplay"].update(change)
+    with pytest.raises(ValueError):
+        validate_review(doc)
+
+
+@pytest.mark.parametrize("case", ["duplicate", "defense", "taken", "later", "missing", "coverage"])
+def test_setplay_requires_one_attacking_wakeup_per_origin(case):
+    doc = with_setplay()
+    c = doc["combat"]
+    row = c["wakeups"][0]
+    if case == "duplicate":
+        c["wakeups"].append(dict(row, links=[]))
+    if case == "defense":
+        row.update(role="守り", links=[])
+    if case == "taken":
+        c["damage"][0]["side"] = "被"
+    if case == "later":
+        c["damage"][0].update(start_s=3, end_s=4)
+    if case == "missing":
+        del row["setplay"]
+    if case == "coverage":
+        del c["setplay_coverage"]
+    with pytest.raises(ValueError):
+        validate_review(doc)
+
+
 def test_combat_compatible_roundtrip_and_trade(tmp_path):
     doc = detailed()
     data = doc["combat"]

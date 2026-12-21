@@ -193,6 +193,7 @@ export function createReviews({api, token}) {
   const title = e => detailed() ? combat.heading(e) : e.title;
   function color(e) {
     if (!detailed()) return e.rating;
+    if (combat.view==='setplays') return e.assessment==='適切'?'好判断':e.assessment==='要改善'?'改善':'注目';
     return e.side ? (e.side === '与' ? '好判断' : '改善') : '注目';
   }
 
@@ -413,7 +414,9 @@ export function createReviews({api, token}) {
       const target = combat.rows.find(e => comparison ? e.comparison === comparison : e.start_s === start);
       const indexed = detailed() ? combat.rows[Number(rowIndex)] : null;
       reset(indexed && indexed.start_s===start ? indexed : target || combat.rows[0]);
-      if (at!=null && combat.view==='burnouts' && selected && Number(at)>=0 && Number(at)<selected.end_s)
+      if (at!=null && selected && Number(at)<selected.end_s &&
+          ((combat.view==='burnouts' && Number(at)>=0) ||
+           (combat.view==='setplays' && selected.source?.start_s===Number(at))))
         select(selected,true,Number(at));
       status($('rvMissing').hidden ? '' : '元動画が見つからないか内容が異なります。動画を選び直すとこのタブで再生できます。');
     } catch (error) {

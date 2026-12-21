@@ -179,3 +179,24 @@ header {gap:18px;flex-wrap:wrap;margin-bottom:16px}
 #rvBatchList strong {color:#146154}
 #rvBatchList .rv-pending {background:#f0f5ff}
 #rvBatchList .rv-pending strong {color:#1b51a7}
+#reviews .sp-title {font-size:14px;color:#243f63}
+#reviews .sp-choice {display:grid;align-items:center;grid-template-columns:6em minmax(40px,1fr) 7em;gap:9px;text-align:left;font-size:13px;margin-top:6px;border:0;background:#f7f9fd;width:100%;padding:6px 10px}
+#reviews .sp-choice:hover {background:#e8f1ff}
+.sp-choice strong {text-align:right;font-variant-numeric:tabular-nums}
+.sp-track {border-radius:4px;background:#e3ebf7;overflow:hidden;height:9px}
+.sp-track span {display:block;height:100%;background:#316acb;border-radius:4px}
+#cbTotals .sp-zones {width:100%;border-collapse:collapse}
+#cbTotals .sp-zones td {text-align:center;color:#8496ae;font-variant-numeric:tabular-nums}
+#cbTotals .sp-zones th {font-size:12px;text-align:center}
+#cbTotals .sp-zones th:first-child {text-align:left}
+#reviews .sp-zones button {width:100%;background:#eaf1fd;border:0;color:#2059b4;font-weight:700;padding:4px 6px}
+#reviews .sp-zones button:is(:hover,[aria-pressed=true]) {color:#fff;background:#2359ac}
+#reviews .sp-alt {background:#e9f7f1;border-radius:7px;padding:9px 12px;color:#185d4b}
+#reviews .sp-guide {font-size:13px;color:#435b77;line-height:1.65}
+#reviews .sp-rating {background:#e4efff;color:#1f529e}
+#cpFinisher {max-width:min(260px,65vw)}
+#spGuide {border-top:1px solid var(--line);padding-top:9px;margin-top:10px}
+#spGuide summary {cursor:pointer;font-size:13px;font-weight:650;color:#2059b4}
+.sp-guide-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:10px;margin-top:10px}
+.sp-guide-grid article {padding:11px 14px;background:#f4f7fc;border-radius:8px;font-size:13px}
+.sp-guide-grid strong {color:#203d68}

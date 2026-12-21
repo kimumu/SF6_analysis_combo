@@ -67,6 +67,8 @@
     <nav id="cpTabs" class="cb-nav" aria-label="比較項目"></nav>
     <div class="card cp-results">
       <div class="rv-toolbar">
+        <label id="cpSituation" hidden>状況<select id="cpBand" aria-label="比較するセットプレイの状況"></select></label>
+        <label id="cpFinish" hidden>締めルート<select id="cpFinisher" aria-label="比較する締めルート"></select></label>
         <label id="cpClass">分類<select id="cpDimension" aria-label="比較の分類"></select></label>
         <span id="cpExplanation"></span>
       </div>
@@ -83,6 +85,7 @@
       <button id="cbDamage">与ダメージ</button>
       <button id="cbTaken">被ダメージ</button>
       <button id="cbWake">起き攻め</button>
+      <button id="cbSetplay">セットプレイ選択</button>
       <button id="cbDefense">被起き攻め</button>
       <button id="cbDrive">ドライブゲージ</button>
       <button id="cbBurn">バーンアウト</button>
@@ -94,6 +97,28 @@
         <div id="cbPlot"></div>
       </div>
       <p id="cbCoverage"></p>
+      <details hidden id="spGuide">
+        <summary>舞Wikiと照合する　締め別の候補を中央・端で確認</summary>
+        <div class="sp-guide-grid">
+          <article><strong>＋26・27F　地上弱忍蜂</strong>
+            <p>中央　ラッシュで距離を補う。引き強Kや後退を読む遅らせ中足も候補。</p>
+            <p>相手が端　前ステ後は＋8～9F。引き強K、シミー、タメOD花蝶扇を使い分ける。</p>
+          </article>
+          <article><strong>＋26・27F　SA1</strong>
+            <p>中央　タメ花蝶扇の後に前進。パリィされた後の間合いにも注目。</p>
+            <p>相手が端　小足からOD花蝶扇。ヒットなら追撃、ガードなら投げ。D残量を確認。</p>
+          </article>
+          <article><strong>＋30・31F　強龍炎舞 → 強飛翔龍炎陣（大昇竜）など</strong>
+            <p>中央　ラッシュが候補。Dを温存するなら引き強K。前ステ後の下段は距離を確認。</p>
+            <p>相手が端　屈中P空振りで＋4～5F。打撃、投げ、シミー。タメ扇は相手キャラや焔に注意。</p>
+          </article>
+          <article><strong>投げ後　中央と端柔道</strong>
+            <p>中央　前投げ後、その場受け身に中花蝶扇、後方受け身にタメ扇を検討。</p>
+            <p>相手が端　前投げから前ステで＋3F。遅らせ投げ、打撃、バクステシミー。歩き投げや歩き屈中Pも候補。</p>
+          </article>
+        </div>
+        <p>舞Wiki「起き攻め・セットプレイ」を参考にした練習候補。強龍炎舞 → 弱忍蜂やOD龍炎舞 → SA1は別の有利Fになり得ます。焔や受け身、相手、バージョンの違いはトレモで確認してください。</p>
+      </details>
     </section>
   </div>
   <div class="rv-layout" id="rvBody" hidden>

@@ -121,6 +121,7 @@ def prepare(reviews, folder, *, role="自分", player="自動", character="舞",
 
 def request_text(root, key):
     return (f"{root} の docs/review_batch.md に従って、受付ID {key} の未解析動画を順に直接解析してください。"
+            "舞は docs/mai_setplay.md に従い、セットプレイ選択を中央・端別に記録してください。"
             "各試合をアプリに登録し、完了数と保留理由を報告してください。")
 
 

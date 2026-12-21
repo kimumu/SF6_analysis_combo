@@ -401,12 +401,12 @@ def make_server(root: Path, output: Path, port=0):
 
         def do_GET(self):
             parsed = urlsplit(self.path)
-            if not self.allowed(api=parsed.path not in ("/", "/app_reviews.js", "/app_combat.js", "/app_compare.js", "/app_reviews.css", "/app_ui.js", "/app_plot.js", "/app_combos.js", "/app_antiair.js", "/app_jumps.js", "/app_contacts.js", "/app_antiair_analysis.js", "/app_auto_antiair.js")):
+            if not self.allowed(api=parsed.path not in ("/", "/app_reviews.js", "/app_combat.js", "/app_setplay.js", "/app_compare.js", "/app_reviews.css", "/app_ui.js", "/app_plot.js", "/app_combos.js", "/app_antiair.js", "/app_jumps.js", "/app_contacts.js", "/app_antiair_analysis.js", "/app_auto_antiair.js")):
                 return
             try:
                 if parsed.path == "/":
                     self.send(page,"text/html; charset=utf-8")
-                elif parsed.path in ("/app_reviews.js", "/app_combat.js", "/app_compare.js", "/app_reviews.css"):
+                elif parsed.path in ("/app_reviews.js", "/app_combat.js", "/app_setplay.js", "/app_compare.js", "/app_reviews.css"):
                     mime = "text/css" if parsed.path.endswith(".css") else "text/javascript"
                     self.send(Path(__file__).with_name(parsed.path[1:]).read_bytes(), mime + "; charset=utf-8")
                 elif parsed.path == "/api/reviews":

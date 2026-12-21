@@ -1,0 +1,4 @@
+interface:
+  display_name: "SF6 リプレイ解析"
+  short_description: "舞のセットプレイ選択を含む対戦動画を解析し、アプリに記録"
+  default_prompt: "$sf6-replay-review で指定した試合を読み込み、舞のセットプレイ選択を端と中央で分けて解析してください。"

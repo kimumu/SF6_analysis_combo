@@ -13,7 +13,7 @@ from .provenance import file_hash, json_hash
 SCHEMA = "sf6.codex.v1"
 MAX_BYTES = 2 * 1024 * 1024
 DIGEST = re.compile(r"[0-9a-f]{64}")
-CATEGORIES = ("立ち回り", "対空", "コンボ", "起き攻め", "被起き攻め", "守り", "ゲージ", "手癖", "リーサル")
+CATEGORIES = ("立ち回り", "対空", "コンボ", "起き攻め", "被起き攻め", "セットプレイ選択", "守り", "ゲージ", "手癖", "リーサル")
 RATINGS = ("好判断", "改善", "注目")
 FIELDS = {"schema", "title", "role", "player", "character", "opponent", "summary",
           "video_name", "video_sha256", "duration_s", "events"}
@@ -124,8 +124,41 @@ def _stock(value):
     return value is None or (_number(value) and 0 <= value <= 6)
 
 
+SETPLAY = {"source_id", "entry", "choice", "recovery", "frame_basis", "execution",
+           "assessment", "reason", "alternative"}
+
+
+def _validate_setplay(row, by_id, used, label):
+    play = row["setplay"]
+    _check(row["role"] == "攻め" and isinstance(play, dict)
+           and SETPLAY <= play.keys() <= SETPLAY | {"remaining_f"}, label + "項目を確認してください。")
+    _check(play["entry"] in ("前ステップ", "ラッシュ", "前歩き", "技空振り", "直出し", "その他", "不明")
+           and play["recovery"] in ("その場", "後方", "不明")
+           and play["frame_basis"] in ("表示確認", "推定", "既存記録", "不明")
+           and play["execution"] in ("重ね成立", "早過ぎ", "遅過ぎ", "間合い外", "対象外", "不明")
+           and play["assessment"] in ("適切", "要改善", "判断保留"), label + "分類を確認してください。")
+    _check(_text(play["choice"], 120) and _text(play["reason"], 400)
+           and _text(play["alternative"], 400), label + "実際の選択・理由・代替案を確認してください。")
+    _check(("advantage_f" in row) == (play["frame_basis"] != "不明"),
+           label + "有利Fと根拠の組み合わせを確認してください。")
+    if "remaining_f" in play:
+        _check(type(play["remaining_f"]) is int and abs(play["remaining_f"]) <= 999,
+               label + "調整後の硬直差を確認してください。")
+    _check(play["execution"] in ("対象外", "不明") or row["attack"] in ("打撃", "飛び道具"),
+           label + "重ねの成否は打撃か飛び道具だけに指定してください。")
+    key = play["source_id"]
+    if key is not None:
+        _check(_text(key, 50) and key in by_id and key not in used and key not in row["links"],
+               label + "ダウン元IDが不正または重複しています。")
+        hit = by_id[key]
+        _check(hit["side"] == "与" and hit["round"] == row["round"]
+               and hit["start_s"] <= row["start_s"] and hit["end_s"] <= row["end_s"],
+               label + "ダウン元は同じラウンドの直前の与ダメージを指定してください。")
+        used.add(key)
+
+
 def _validate_combat(combat, duration, last_round):
-    extra = {"drive", "burnouts", "drive_note", "rounds", "antiairs", "contacts", "rate_note"}
+    extra = {"drive", "burnouts", "drive_note", "rounds", "antiairs", "contacts", "rate_note", "setplay_coverage"}
     _check(isinstance(combat, dict) and set(combat) - extra == {"damage", "wakeups", "coverage"}
            and _text(combat["coverage"], 600), "詳細集計の項目を確認してください。")
     rounds = combat.get("rounds", 99)
@@ -134,11 +167,13 @@ def _validate_combat(combat, duration, last_round):
         _check(_text(combat["rate_note"], 600), "成功率の集計範囲を確認してください。")
     if "drive_note" in combat:
         _check(_text(combat["drive_note"], 600), "ドライブの集計範囲を確認してください。")
-    by_id, linked = {}, set()
+    coverage = combat.get("setplay_coverage", "未記録")
+    _check(coverage in ("全件", "一部", "既存記録", "未記録"), "セットプレイ選択の記録範囲を確認してください。")
+    by_id, linked, origins = {}, set(), set()
     burned, last_end = set(), 0
     for name, required, optional in [
         ("damage", DAMAGE, {"punished", "setup_drive"}),
-        ("wakeups", WAKE, {"advantage_f"}),
+        ("wakeups", WAKE, {"advantage_f", "setplay"}),
         ("drive", DRIVE, {"outcome"}),
         ("antiairs", TRIAL, set()),
         ("contacts", TRIAL, {"impact", "impact_effect"}),
@@ -208,6 +243,11 @@ def _validate_combat(combat, duration, last_round):
                        and by_id[key]["start_s"] < end and by_id[key]["end_s"] > start,
                        label + "ダメージ参照が重複しているか、局面が一致しません。")
                 linked.add(key)
+            if "setplay" in row:
+                _check(coverage != "未記録", "セットプレイ選択の記録範囲を指定してください。")
+                _validate_setplay(row, by_id, origins, label + "セットプレイ選択の")
+            elif row["role"] == "攻め" and coverage in ("全件", "既存記録"):
+                raise ValueError(label + "セットプレイ選択がありません。")
 
 
 def _validate_damage(row, by_id, label):

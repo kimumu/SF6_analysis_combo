@@ -1,3 +1,5 @@
+import {maiMove, setplayRows, setplayFields, dashboard, explain, bands, verdicts} from './app_setplay.js';
+
 // The combat log is independent of the editorial clips. A combo may span several clips.
 const $ = id => document.getElementById(id);
 const fmt = value => value == null ? '—' : value.toLocaleString('ja-JP');
@@ -52,8 +54,10 @@ export function filterLog(rows, picks, search = '') {
     })) return false;
     const text = [row.zone,row.trial,row.outcome,row.impact_effect,row.note,row.phase,row.starter,row.kind,row.hit,names[row.hit],row.punished,...(row.moves || []),
       row.action,row.move,row.cause,row.finish,row.condition,row.stunStatus,row.attack,row.defense,row.knockdown,row.result,row.attack_timing,row.defense_timing,
+      row.frames,row.finisher,row.scenario,row.entry,row.choice,row.route,row.execution,row.assessment,row.reason,row.alternative,row.recovery,
       ...(row.related || []).flatMap(d => d.moves)].join(' ').normalize('NFKC').toLowerCase();
-    return terms.every(t => text.includes(t));
+    return terms.every(t => text.includes(t) || (row.setplay &&
+      row.finisher.toLowerCase().includes(maiMove(t))));
   });
 }
 export function total(rows, metric, get = r => r[metric]) {
@@ -90,8 +94,8 @@ const amount = t => fmt(t.sum) + (t.missing ? '※' : '');
 const driveTypes = ['ドライブラッシュ','キャンセルドライブラッシュ','OD技','パリィ','インパクト'];
 const driveFields = {round:'ラウンド',action:'用途',move:'技・状況',beforeBand:'使用前',afterBand:'使用後'};
 const burnFields = {round:'ラウンド',cause:'原因',stunStatus:'スタン',finish:'終了理由'};
-const tabs = {events:'cbEvents',damage:'cbDamage',taken:'cbTaken',wakeups:'cbWake',defense:'cbDefense',drive:'cbDrive',burnouts:'cbBurn',rates:'cbRates'};
-const titles = {damage:'与ダメージ',taken:'被ダメージ',wakeups:'起き攻め',defense:'被起き攻め',drive:'ドライブゲージ',burnouts:'バーンアウト',rates:'成功率・被弾率'};
+const tabs = {events:'cbEvents',damage:'cbDamage',taken:'cbTaken',wakeups:'cbWake',setplays:'cbSetplay',defense:'cbDefense',drive:'cbDrive',burnouts:'cbBurn',rates:'cbRates'};
+const titles = {damage:'与ダメージ',taken:'被ダメージ',wakeups:'起き攻め',setplays:'セットプレイ選択',defense:'被起き攻め',drive:'ドライブゲージ',burnouts:'バーンアウト',rates:'成功率・被弾率'};
 const isDamage = v => v==='damage' || v==='taken';
 const isWake = v => v==='wakeups' || v==='defense';
 const band = n => n==null?'不明':n===0?'0本':n<1?'0本超〜1本未満':n<3?'1〜3本未満':'3本以上';
@@ -140,6 +144,7 @@ export function rateStats(rows) {
 
 export function viewRows(log, view) {
   if (view==='rates') return rateRows(log);
+  if (view==='setplays') return setplayRows(log);
   if (isDamage(view)) {
     const ids = new Set((log.burnouts || []).flatMap(b=>b.links));
     return log.damage.filter(d=>d.side===(view==='damage'?'与':'被')).map(d=>({...d,
@@ -168,6 +173,12 @@ export function combatCsvRows(doc, view, rows) {
     fields=['ID','方向','実減少','表示値','種類','局面','始動','判定','反撃対象','技順','D規定','SA消費','焔消費','始動前D','被弾時','メモ'];
     values=r=>[r.id,r.side,r.hp_loss,r.damage,r.kind,r.phase,r.starter,r.hit,r.punished,
       r.moves.join(' → '),r.spent.drive,r.spent.sa,r.spent.flame,r.setup_drive,r.condition,r.note];
+  } else if (view==='setplays') {
+    fields=['状況','締めルート','ダウン元ID','コンボ開始秒','技順','有利F','根拠','受け身','準備','調整後F','攻め','具体択','早さ',
+      '守り','守りの早さ','重ね','結果','選択評価','理由','次の候補','関連ID','与実減少','被実減少','メモ'];
+    values=r=>[r.scenario,r.finisher,r.source_id,r.source?.start_s,r.route,r.advantage_f,r.frame_basis,r.recovery,r.entry,r.remaining_f,
+      r.attack,r.choice,r.attack_timing,r.defense,r.defense_timing,r.execution,r.result,r.assessment,r.reason,r.alternative,r.links.join(' '),
+      ...losses(r.related,'hp_loss').map(t=>t.missing?null:t.sum),r.note];
   } else if (isWake(view)) {
     fields=['対象の側','ダウン技','攻め有利F','攻め','攻めの早さ','守り','守りの早さ','結果','関連ID','与実減少','被実減少','メモ'];
     values=r=>[r.role,r.knockdown,r.advantage_f,r.attack,r.attack_timing,r.defense,r.defense_timing,r.result,r.links.join(' '),
@@ -206,11 +217,12 @@ export function createCombat({element:el, update, jump, clock:stamp}) {
   }
   function options() {
     controls.replaceChildren();
-    const fields = {zone:'画面位置',...(isDamage(view) ? dmgFields : isWake(view) ? wakeFields :
+    const fields = {zone:'画面位置',...(view==='setplays'?setplayFields:isDamage(view) ? dmgFields : isWake(view) ? wakeFields :
       view==='rates' ? {round:'ラウンド',trial:'分類',outcome:'結果'} : view==='drive'?driveFields:burnFields)};
     if (view==='taken' && log.burnouts) fields.condition='被弾時';
     const base = {zone:['中央','画面端','自分が端','相手が端','不明'],hit:['NH','CH','PC'],starter:starterOptions,action:driveTypes,attack:attackOptions,
       defense:defenseOptions,attack_timing:timingOptions,defense_timing:timingOptions};
+    if (view==='setplays') Object.assign(base,{band:bands,assessment:verdicts});
     if (view==='rates' && rows.some(r=>r.contact)) base.trial=['接触'];
     if (isDamage(view)) {
       selector('集計値',[['hp_loss','実減少'],['damage','表示ダメージ']],metric,value=>{
@@ -229,6 +241,7 @@ export function createCombat({element:el, update, jump, clock:stamp}) {
     picks = {};
     if(groupBy==='condition' && (view!=='taken'||!log.burnouts)) groupBy='starter';
     $('cbViews').hidden = false;
+    $('spGuide').hidden = view!=='setplays';
     for (const [key, id] of Object.entries(tabs)) $(id).setAttribute('aria-pressed',String(view===key));
     const ordinary = view === 'events';
     panel.hidden = ordinary;
@@ -401,8 +414,10 @@ export function createCombat({element:el, update, jump, clock:stamp}) {
   }
   function render(query) {
     const items=filterLog(rows,picks,query);
-    const unrecorded=(view==='drive'||view==='burnouts') && !log[view];
+    const unrecorded=view==='setplays' ? !log.setplay_coverage||log.setplay_coverage==='未記録' :
+      (view==='drive'||view==='burnouts') && !log[view];
     if(unrecorded) totals.replaceChildren();
+    else if(view==='setplays') dashboard(items,{el,button,narrow,plot,totals,scores,picks});
     else if(view==='rates') showRates(items);
     else if(isDamage(view)) showDamage(items);
     else if(isWake(view)) showWake(items);
@@ -410,12 +425,15 @@ export function createCombat({element:el, update, jump, clock:stamp}) {
     else showBurn(items);
     if(!items.length) plot.replaceChildren(el('p',unrecorded ? 'このJSONでは'+titles[view]+'は未記録です。' :
       rows.length ? '該当なし。絞り込みを解除してください。' : 'この試合の'+titles[view]+'の記録は0件です。'));
-    $('cbCoverage').textContent=view==='rates'? [log.rate_note,'結果不明・除外は分母外。— は母数なし。選択中の条件で再集計します。'].filter(Boolean).join('　') : isDamage(view)?log.coverage+'　実減少はKO時に残り体力を上限とします。NH＝通常、CH＝カウンター、PC＝パニカン。' :
+    $('cbCoverage').textContent=view==='setplays'?
+      '記録範囲　'+(log.setplay_coverage||'未記録')+'。攻め側のみ。位置は相手の起き上がり時点。端柔道は相手が端での前投げ後。選択評価と重ねの成否、結果を分けて確認します。':
+      view==='rates'? [log.rate_note,'結果不明・除外は分母外。— は母数なし。選択中の条件で再集計します。'].filter(Boolean).join('　') : isDamage(view)?log.coverage+'　実減少はKO時に残り体力を上限とします。NH＝通常、CH＝カウンター、PC＝パニカン。' :
       isWake(view)?'最速はリバーサル表示などの根拠がある場合のみ。早さを特定できない場合は「不明」です。' :
       log.drive_note||'対象は '+doc.player+' '+doc.character+'。';
     return items;
   }
   function heading(e) {
+    if(view==='setplays') return e.choice+'　／　'+e.assessment;
     if(view==='rates') return e.outcome+(e.impact_effect?' → '+e.impact_effect:'')+'　'+e.move;
     if(view==='drive') return e.action+'　'+e.move+(e.outcome?' ・ '+e.outcome:'');
     if(view==='burnouts') return '被 '+amount(taken(e))+'　'+e.cause;
@@ -423,6 +441,8 @@ export function createCombat({element:el, update, jump, clock:stamp}) {
     return (view==='defense'?e.defense+' × '+e.attack:e.attack+' × '+e.defense)+'　'+e.result;
   }
   function info(e) {
+    if(view==='setplays') return ['R'+e.round+'　'+e.finisher+'　'+e.frames+(e.scenario==='端柔道'?' ・ 端柔道':''),
+      e.entry+' ・ '+e.attack+timing(e.attack_timing)+' × '+e.defense+'　'+e.result];
     if(view==='rates') return ['R'+e.round+'　'+e.trial,e.note];
     if(view==='drive') return ['R'+e.round+'　規定 '+stock(e.cost),'残量　'+balance(e)];
     if(view==='burnouts') return ['R'+e.round+'　直前 '+stock(e.before)+'　'+e.finish,
@@ -437,7 +457,9 @@ export function createCombat({element:el, update, jump, clock:stamp}) {
     const badges=el('div','','rv-metrics');
     root.append(top,el('h2',heading(e)),badges);
     badges.append(el('span',e.zone||'位置不明'));
-    if(view==='rates') {
+    if(view==='setplays') {
+      explain(e,{root,badges,el,button,jump,stamp});
+    } else if(view==='rates') {
       badges.append(el('span',e.trial),el('span',e.outcome));
       if(e.impact_effect) badges.append(el('span',e.impact_effect));
     } else if(view==='drive') {
