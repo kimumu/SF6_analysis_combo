@@ -563,7 +563,7 @@ def make_server(root: Path, output: Path, port=0):
             parsed = urlsplit(self.path)
             began = False
             try:
-                if parsed.path in ("/api/reviews/folder", "/api/reviews/prepare"):
+                if parsed.path in ("/api/reviews/folder", "/api/reviews/prepare", "/api/reviews/series"):
                     size = int(self.headers.get("Content-Length", "0"))
                     if self.headers.get("Transfer-Encoding") or not 0 < size <= 8192:
                         raise ValueError("フォルダ指定を確認してください。")
@@ -576,16 +576,28 @@ def make_server(root: Path, output: Path, port=0):
                     try:
                         if parsed.path.endswith("/folder"):
                             self.send({"folder": review_batch.choose_folder()})
+                        elif parsed.path.endswith("/series"):
+                            key = data.get("batch")
+                            if "numbers" in data:
+                                key = review_batch.queue(reviews, key, data["numbers"])
+                            elif "retry" in data:
+                                review_batch.hold(reviews, key, data["retry"], "")
+                            self.send(review_batch.progress(reviews, key))
                         else:
                             folder = data.get("folder") or str(review_batch.DEFAULT)
-                            if data.get("auto_replays") is True:
+                            if data.get("game_replays") is True:
+                                if not review_batch.GAME_REPLAYS.is_dir():
+                                    raise ValueError("ビデオ内に Street Fighter 6 がありません。録画フォルダを選んでください。")
+                                folder = str(review_batch.GAME_REPLAYS)
+                            elif data.get("auto_replays") is True:
                                 if not review_batch.AUTO_REPLAYS.is_dir():
                                     raise ValueError("自動録画がありません。先に「SF6 直近1試合を録画.cmd」を実行してください。")
                                 folder = str(review_batch.AUTO_REPLAYS)
                             result = review_batch.prepare(
                                 reviews, folder,
                                 role=data.get("role"), player=data.get("player"),
-                                character=data.get("character"), sf6_only=data.get("sf6_only"))
+                                character=data.get("character"), sf6_only=data.get("sf6_only"),
+                                recorded_on=data.get("recorded_on"))
                             if result["batch"]:
                                 result["prompt"] = review_batch.request_text(state.root, result["batch"])
                             self.send(result)

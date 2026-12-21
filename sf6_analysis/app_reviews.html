@@ -5,7 +5,7 @@
       <label id="rvSingle"><strong>試合</strong><select id="rvMatch" aria-label="保存した試合"></select></label>
       <span id="rvMeta"></span>
       <div class="rv-tools">
-        <button id="rvBatchOpen" hidden aria-controls="rvBatch" aria-expanded="false">録画フォルダから一括依頼</button>
+        <button id="rvBatchOpen" hidden aria-controls="rvBatch" aria-expanded="false">連続解析・録画フォルダから一括依頼</button>
         <button id="rvImport">解析JSONを読み込む（複数可）</button>
         <input hidden id="rvInput" type="file" multiple accept=".json,application/json">
         <button id="rvDownload" disabled>JSON保存</button>
@@ -17,16 +17,34 @@
   </div>
   <section id="rvBatch" class="card" hidden aria-label="録画フォルダから一括依頼">
     <div class="rv-toolbar">
-      <h2>録画フォルダから一括依頼</h2>
+      <h2>連続解析　1回の依頼で複数試合を個別に解析</h2>
       <div class="rv-tools"><button id="rvBatchRefresh">解析結果を再読み込み</button><button id="rvBatchClose">閉じる</button></div>
     </div>
+    <section id="rvSeries" hidden aria-label="連続解析の進捗">
+      <div class="rv-toolbar">
+        <strong id="rvSeriesTitle"></strong>
+        <button id="rvSeriesRefresh">進捗を確認</button>
+        <button id="rvSeriesCopy" class="primary">連続解析の依頼文をコピー</button>
+      </div>
+      <progress id="rvSeriesBar" aria-label="登録済みの試合数"></progress>
+      <p id="rvSeriesSummary"></p>
+      <p id="rvSeriesNotice" role="status"></p>
+      <details id="rvSeriesDetails">
+        <summary>試合一覧と依頼文</summary>
+        <div id="rvSeriesList"></div>
+        <textarea id="rvSeriesPrompt" readonly rows="4" aria-label="連続解析の依頼文"></textarea>
+      </details>
+    </section>
     <p>1試合1ファイル。選んだフォルダ直下のMP4・WebMから解析済みと重複を除きます。自分とプロは分けて指定してください。</p>
     <div class="rv-toolbar">
       <input id="rvBatchFolder" type="text" aria-label="録画フォルダのパス" placeholder="空欄なら ビデオ ＼ Captures" autocomplete="off">
       <button id="rvBatchPick">フォルダを選ぶ</button>
+      <button id="rvBatchGame" title="ビデオ内の Street Fighter 6 を確認">Street Fighter 6 を確認</button>
       <button id="rvBatchAuto" title="ビデオ内の Captures ＼ SF6 に保存した試合を確認します">自動録画を確認</button>
     </div>
     <div class="rv-toolbar">
+      <label>録画日<input id="rvBatchDate" type="date" aria-label="録画日"></label>
+      <button id="rvBatchYesterday" title="ビデオ内の Street Fighter 6 にある昨日の録画を確認">昨日のSF6録画</button>
       <label>区分<select id="rvBatchRole"><option>自分</option><option>プロ</option><option>その他</option></select></label>
       <label>対象選手<select id="rvBatchPlayer"><option value="自動">映像から判別</option><option>P1</option><option>P2</option></select></label>
       <label>使用キャラ<input type="text" id="rvBatchChar" value="舞" size="9" maxlength="40"></label>
@@ -34,14 +52,18 @@
       <button id="rvBatchScan" class="primary">未解析の動画を確認</button>
     </div>
     <p role="status" id="rvBatchStatus">この段階では端末内で一覧を作るだけです。録画が完了してから確認してください。</p>
+    <div class="rv-toolbar" id="rvBatchActions" hidden>
+      <button id="rvBatchAll">全選択</button><button id="rvBatchNone">全解除</button>
+      <button id="rvBatchQueue" class="primary">連続解析にセット</button>
+    </div>
     <div id="rvBatchList"></div>
-    <div id="rvBatchRequest" hidden>
+    <details id="rvBatchRequest" hidden><summary>今回だけの一括依頼文を表示</summary>
       <p>下の依頼文を動画理解が使えるCodexのチャットに貼り付けて送信してください。解析時には対象動画がサービスに送信されることがあります。</p>
       <div class="rv-toolbar">
         <textarea id="rvBatchPrompt" readonly rows="3" aria-label="一括解析の依頼文"></textarea>
         <button id="rvBatchCopy" class="primary">依頼文をコピー</button>
       </div>
-    </div>
+    </details>
   </section>
   <div class="card" hidden id="rvEmpty">
     <h2>Codexで解析した対戦を開く</h2>

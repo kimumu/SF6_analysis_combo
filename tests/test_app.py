@@ -149,6 +149,30 @@ def test_review_folder_requires_auth_and_skips_non_sf6(server, tmp_path, monkeyp
     assert json.loads(response)["items"] == []
 
 
+def test_series_api_private_and_resumable(server, tmp_path, monkeypatch):
+    from sf6_analysis import review_batch
+    api = "/api/reviews/series"
+    assert request(server, "POST", api, b"{}")[0] == 403
+    headers = auth(server)
+
+    def post(path, body):
+        code, raw = request(server, "POST", path, json.dumps(body).encode(), headers)
+        return code, json.loads(raw)
+
+    assert post(api, {}) == (200, {"batch": None})
+    assert post(api, {"batch": "../test"})[0] == 400
+    monkeypatch.setattr(review_batch, "GAME_REPLAYS", tmp_path)
+    monkeypatch.setattr(review_batch, "inspect_clip", lambda path: ("1" * 64, 165))
+    (tmp_path / "Street Fighter 6 2026.12.21 - 20.30.55.01.mp4").touch()
+    code, scan = post("/api/reviews/prepare", dict(game_replays=True, recorded_on="2026-12-21",
+                      role="自分", player="自動", character="舞", sf6_only=True))
+    assert code == 200 and scan["pending"] == 1
+    code, selected = post(api, {"batch": scan["batch"], "numbers": [1]})
+    assert code == 200 and selected["pending"] == 1 and selected["done"] == 0
+    assert post(api, {}) == (200, selected)
+    assert post(api, {"batch": scan["batch"], "numbers": [2]})[0] == 400
+
+
 def test_codex_review_import_media_and_no_frame_job(server, tmp_path, monkeypatch):
     from hashlib import sha256
     from sf6_analysis.codex_reviews import ReviewLibrary

@@ -173,7 +173,21 @@ header {gap:18px;flex-wrap:wrap;margin-bottom:16px}
 #rvBatchFolder,#rvBatchPrompt {flex:1 1 320px}
 #rvBatchPrompt {resize:vertical;overflow-wrap:anywhere;background:#f7faff}
 #rvBatch #rvBatchStatus {font-weight:600;color:#204b80}
-#rvBatchList {max-height:224px;overflow:auto}
+#rvBatchList {max-height:290px;overflow:auto}
+#rvSeries {border:1px solid #c6d9f4;padding:8px 14px 14px;background:#f4f8ff;border-radius:10px}
+#rvSeriesBar,#rvSeriesPrompt {display:block;width:100%;box-sizing:border-box}
+#rvSeriesBar {height:12px;accent-color:#245db0}
+#rvSeriesList {max-height:310px;overflow:auto;margin:8px 0}
+#rvSeriesList>div {display:flex;gap:12px;align-items:center;padding:7px 3px;border-top:1px solid var(--line)}
+#rvSeriesList span {flex:1;min-width:0;overflow-wrap:anywhere}
+#rvSeriesList small {font-variant-numeric:tabular-nums}
+#rvSeriesList strong {color:#205589}
+#rvSeriesList .rv-held {color:#904810;max-width:55%;overflow-wrap:anywhere}
+#rvSeriesList a {color:#1953a0}
+#rvBatch summary {cursor:pointer;font-weight:600;color:#225488;padding:5px 0}
+#rvBatchDate {font:inherit;border-radius:7px;padding:6px;border:1px solid #bccce0}
+#rvBatch #rvSeriesNotice {color:#224b74}
+#rvBatch #rvBatchActions[hidden],#rvBatch #rvSeriesPrompt[hidden] {display:none}
 #rvBatchList div {display:grid;grid-template-columns:minmax(110px,1fr) auto minmax(100px,auto);gap:12px;align-items:center;padding:6px 9px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 #rvBatchList small {font-variant-numeric:tabular-nums;color:var(--sub)}
 #rvBatchList strong {color:#146154}

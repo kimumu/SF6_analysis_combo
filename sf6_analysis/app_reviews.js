@@ -60,29 +60,122 @@ function kicker(e, time = '') {
   return info;
 }
 
-function setupBatch(api) {
+export function seriesDay(now=new Date()) {
+  const day=new Date(now.getFullYear(),now.getMonth(),now.getDate()-1);
+  return [day.getFullYear(),String(day.getMonth()+1).padStart(2,'0'),String(day.getDate()).padStart(2,'0')].join('-');
+}
+
+function setupSeries(api, showMatch) {
+  const box=$('rvSeries'), notice=$('rvSeriesNotice'), list=$('rvSeriesList');
+  const refresh=$('rvSeriesRefresh'), copy=$('rvSeriesCopy'), prompt=$('rvSeriesPrompt');
+  let active=null, timer, serial=0, stamp='';
+  function stop() { clearTimeout(timer);serial++; }
+  function draw(state) {
+    active=state.batch;
+    if(active && !$('rvBatch').hidden && location.hash!=='#view=compare') history.replaceState(null,'','#series='+active);
+    box.hidden=!active;
+    if(!active) return;
+    const count=state.clips.length;
+    $('rvSeriesTitle').textContent='連続解析　'+state.done+' / '+count+' 試合を登録';
+    $('rvSeriesBar').max=count;
+    $('rvSeriesBar').value=state.done;
+    $('rvSeriesSummary').textContent=state.role+' ・ '+state.character+' ・ '+(state.player==='自動'?'映像から判別':state.player)+
+      '　合計 '+clock(state.duration_s)+'　待機中 '+state.pending+'　保留 '+state.held;
+    prompt.value=state.prompt;
+    prompt.hidden=copy.hidden=!state.prompt;
+    notice.textContent=state.prompt?
+      '依頼文をCodexに1回送ると、待機中の動画を1本ずつ解析し、試合ごとに別のJSONで登録します。解析時に映像が動画理解サービスに送信されます。':
+      state.held?'待機中の試合はありません。保留理由を確認して再試行できます。':'全試合の登録が完了しました。';
+    list.replaceChildren();
+    for(const item of state.clips) {
+      const line=element('div'), name=element('span',item.number+'. '+item.video_name);
+      line.append(name,element('small',clock(item.duration_s)));
+      if(item.status==='登録済み') {
+        const open=element('button','結果を開く');
+        open.onclick=()=>showMatch(item.video_sha256);
+        line.append(open);
+      } else if(item.status==='保留') {
+        line.append(element('strong','保留　'+item.reason,'rv-held'));
+        if(!item.reason.startsWith('登録済みJSON')) {
+          const retry=element('button','待機に戻す');
+          retry.onclick=()=>load({batch:active,retry:item.number});
+          line.append(retry);
+        }
+      } else line.append(element('strong',item.status));
+      list.append(line);
+    }
+  }
+  async function load(data={},poll=false) {
+    stop();
+    const ticket=serial;
+    if(!poll) refresh.disabled=true;
+    try {
+      const result=await (await api('/api/reviews/series','POST',data)).json();
+      if(ticket!==serial) return;
+      const next=JSON.stringify(result);
+      if(!poll || next!==stamp) draw(result);
+      stamp=next;
+      if(result.pending && !$('rvBatch').hidden)
+        timer=setTimeout(()=>load({batch:active},true),12000);
+      return result;
+    } catch(error) {
+      if(ticket!==serial) return;
+      $('rvBatchStatus').textContent=error.message;
+      if(active) notice.textContent='進捗を読み込めません。'+error.message;
+    } finally { if(ticket===serial) refresh.disabled=false; }
+  }
+  refresh.onclick=()=>load({batch:active});
+  copy.onclick=async()=>{
+    try {
+      await navigator.clipboard.writeText(prompt.value);
+      notice.textContent='コピーしました。Codexに貼り付けて送信すると、残りの試合を順番に解析します。';
+    } catch {
+      $('rvSeriesDetails').open=true;
+      prompt.select();
+      notice.textContent='依頼文を選択しました。Ctrl+C でコピーできます。';
+    }
+  };
+  return {load,stop};
+}
+
+export function setupBatch(api, showMatch) {
+  const series=setupSeries(api,showMatch);
   const panel=$('rvBatch'), toggle=$('rvBatchOpen'), folder=$('rvBatchFolder');
   const pick=$('rvBatchPick'), scan=$('rvBatchScan'), message=$('rvBatchStatus');
   const list=$('rvBatchList'), request=$('rvBatchRequest'), prompt=$('rvBatchPrompt');
   const role=$('rvBatchRole'), player=$('rvBatchPlayer'), character=$('rvBatchChar'), only=$('rvBatchOnly');
   const auto=$('rvBatchAuto');
-  const fields=[folder,role,player,character,only];
+  const day=$('rvBatchDate'), game=$('rvBatchGame'), yesterday=$('rvBatchYesterday');
+  const actions=$('rvBatchActions'), queue=$('rvBatchQueue');
+  const fields=[folder,role,player,character,only,day];
   toggle.hidden=false;
   toggle.onclick=()=>{
     panel.hidden=!panel.hidden;
     toggle.setAttribute('aria-expanded',String(!panel.hidden));
+    if(panel.hidden) {
+      series.stop();
+      if(location.hash.startsWith('#series=')) history.replaceState(null,'','#');
+    } else series.load();
   };
   $('rvBatchClose').onclick=toggle.onclick;
   $('rvBatchRefresh').onclick=()=>location.reload();
+  const requested=new URLSearchParams(location.hash.slice(1)).get('series');
+  if(requested) {
+    panel.hidden=false;
+    toggle.setAttribute('aria-expanded','true');
+    $('rvSeriesDetails').open=true;
+    series.load({batch:requested});
+  }
   function reset() {
     list.replaceChildren();
+    actions.hidden=true;
     request.hidden=true;
     prompt.value='';
     message.textContent='「未解析の動画を確認」で対象を確認してください。';
   }
   for(const field of fields) field.oninput=reset;
   async function run(action) {
-    const buttons=[pick,scan,auto,...fields];
+    const buttons=[pick,scan,auto,game,yesterday,...fields];
     for(const b of buttons) b.disabled=true;
     try { await action(); }
     catch(error) {message.textContent=error.message;}
@@ -97,7 +190,13 @@ function setupBatch(api) {
   });
   scan.onclick=()=>run(()=>checkFolder(false));
   auto.onclick=()=>run(()=>checkFolder(true));
-  async function checkFolder(autoReplays) {
+  game.onclick=()=>run(()=>checkFolder(false,true));
+  yesterday.onclick=()=>run(()=>{
+    day.value=seriesDay();
+    only.checked=true;
+    return checkFolder(false,true);
+  });
+  async function checkFolder(autoReplays,gameReplays=false) {
     if(autoReplays) {
       role.value='自分';
       player.value='自動';
@@ -105,18 +204,39 @@ function setupBatch(api) {
     }
     reset();
     message.textContent='録画の長さと内容の重複を確認中です。大きな動画は時間がかかります。';
-    const data={auto_replays:autoReplays,folder:folder.value.trim(),role:role.value,player:player.value,
+    const data={auto_replays:autoReplays,game_replays:gameReplays,recorded_on:day.value,folder:folder.value.trim(),role:role.value,player:player.value,
       character:character.value.trim(),sf6_only:only.checked};
     const result=await (await api('/api/reviews/prepare','POST',data)).json();
     folder.value=result.folder;
     const choices=[];
+    const selection=()=>choices.filter(c=>c.checked).map(c=>Number(c.value));
+    for(const [id,checked] of [['rvBatchAll',true],['rvBatchNone',false]]) {
+      $(id).onclick=()=>{for(const c of choices) c.checked=checked;updateRequest();};
+    }
+    actions.hidden=!result.pending;
+    queue.onclick=()=>run(async()=>{
+      const numbers=selection();
+      if(!numbers.length) return;
+      queue.disabled=true;
+      try {
+        const saved=await series.load({batch:result.batch,numbers});
+        if(!saved?.batch) return;
+        reset();
+        message.textContent=numbers.length+'本を連続解析にセットしました。映像はまだ送信していません。';
+        $('rvSeriesDetails').open=true;
+        $('rvSeries').scrollIntoView({block:'start',behavior:'smooth'});
+      } finally {queue.disabled=false;}
+    });
     function updateRequest() {
-      const selected=choices.filter(c=>c.checked).map(c=>c.value);
+      const selected=selection();
+      queue.textContent=selected.length+'本を連続解析にセット';
+      queue.disabled=!selected.length;
       const subset=selected.length!==result.pending;
       prompt.value=selected.length ? result.prompt+(subset?
         ' 対象は受付番号 '+selected.join('、')+' のみです。pending に --only '+selected.join(' ')+' を指定してください。':''):'';
       request.hidden=!prompt.value;
-      message.textContent=result.items.length+'件を確認。未解析 '+result.pending+'件のうち '+selected.length+'件を選択中です。';
+      message.textContent=result.items.length+'件を確認。未解析 '+result.pending+'件のうち '+selected.length+'件を選択中です。'+
+        (result.items.some(c=>c.short && c.number)?'30秒未満の録画は初期選択から外しています。':'');
     }
     for(const clip of result.items) {
       const line=element('div','',clip.status==='未解析'?'rv-pending':'');
@@ -124,7 +244,7 @@ function setupBatch(api) {
       if(clip.number) {
         const box=element('input');
         box.type='checkbox';
-        box.checked=true;
+        box.checked=!clip.short;
         box.value=String(clip.number);
         box.onchange=updateRequest;
         choices.push(box);
@@ -132,7 +252,7 @@ function setupBatch(api) {
       }
       name.append(element('span',clip.name));
       line.append(name,element('small',clip.duration_s?clock(clip.duration_s):''),
-        element('strong',clip.status));
+        element('strong',clip.short&&clip.number?'短い録画':clip.status));
       list.append(line);
     }
     const count=result.items.length;
@@ -149,10 +269,16 @@ function setupBatch(api) {
       message.textContent='依頼文を選択しました。Ctrl+C でコピーできます。';
     }
   };
+  return series;
 }
 
 export function createReviews({api, token}) {
-  if(token) setupBatch(api);
+  const series=token?setupBatch(api,id=>{
+    $('rvBatch').hidden=true;
+    $('rvBatchOpen').setAttribute('aria-expanded','false');
+    series.stop();
+    refresh(id);
+  }):null;
   const video = $('rvVideo'), list = $('rvList'), track = $('rvTrack'), detail = $('rvDetail');
   const pointer = element('i');
   let doc, catalog = [], visible = [], selected, clipping = false, animation = 0;
@@ -274,7 +400,8 @@ export function createReviews({api, token}) {
       clipEnd = null;
       const suffix = detailed() ? '&view=' + combat.view + '&row=' + combat.rows.indexOf(e) + '&split=1' : '';
       const detailTime = at!==e.start_s ? '&at='+at : '';
-      history.replaceState(null, '', '#review=' + doc.video_sha256 + '&t=' + e.start_s + suffix + detailTime);
+      if ($('rvBatch').hidden || !location.hash.startsWith('#series='))
+        history.replaceState(null, '', '#review=' + doc.video_sha256 + '&t=' + e.start_s + suffix + detailTime);
       if (video.readyState) video.currentTime = pendingTime;
       showTime(pendingTime);
     }
@@ -506,6 +633,7 @@ export function createReviews({api, token}) {
   });
   refresh();
   return {stop() {
+    series?.stop();
     stopped = true;
     comparisonPanel.cancel();
     generation++;

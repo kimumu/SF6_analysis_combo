@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import date, datetime
 import json
 from pathlib import Path
 import re
@@ -17,6 +18,7 @@ from .provenance import file_hash, json_hash
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT = Path.home() / "Videos" / "Captures"
 AUTO_REPLAYS = DEFAULT / "SF6"
+GAME_REPLAYS = Path.home() / "Videos" / "Street Fighter 6"
 SUFFIXES = {".mp4", ".webm"}
 RECORDING = re.compile(r"^(?:street[ _-]*fighter[ _-]*6|sf6|ストリートファイター6|スト6)", re.I)
 
@@ -63,14 +65,127 @@ def inspect_clip(path):
     return digest, duration
 
 
-def prepare(reviews, folder, *, role="自分", player="自動", character="舞", sf6_only=True):
+def _save_job(reviews, job):
+    base = reviews.folder.parent / "review_batches"
+    key = json_hash(job)
+    base.mkdir(parents=True, exist_ok=True)
+    path = base / (key + ".json")
+    if path.exists():
+        load_job(reviews, key)
+    else:
+        write_json_atomic(path, job)
+    return key
+
+
+def _recorded_day(path):
+    # NVIDIA and Game Bar include the start time. A capture can end after midnight.
+    match = re.search(r"(?<!\d)(20\d\d)[.-](\d\d)[.-](\d\d)(?!\d)", path.name)
+    if match:
+        try:
+            return date(*map(int, match.groups()))
+        except ValueError:
+            pass
+    return datetime.fromtimestamp(path.stat().st_mtime).date()
+
+
+def queue(reviews, key, numbers):
+    job = load_job(reviews, key)
+    if (not isinstance(numbers, list) or not numbers or any(type(n) is not int for n in numbers)
+            or len(numbers) != len(set(numbers))):
+        raise ValueError("連続解析の対象を1件以上選択してください。")
+    selected = set(numbers)
+    clips = [c for c in job["clips"] if c["number"] in selected]
+    if len(clips) != len(numbers):
+        raise ValueError("受付番号を確認してください。")
+    # Bind the prompt to the selected clips only. Never expand to an entire folder on resume.
+    job["clips"] = [dict(c, number=i) for i, c in enumerate(clips, 1)]
+    series = _save_job(reviews, job)
+    write_json_atomic(reviews.folder.parent / "last_series.json", {"batch": series})
+    return series
+
+
+def _note(reviews, key, clip):
+    return reviews.folder.parent / "review_holds" / key / (clip["video_sha256"] + ".json")
+
+
+def hold(reviews, key, number, reason):
+    job = load_job(reviews, key)
+    clip = next((c for c in job["clips"] if type(number) is int and c["number"] == number), None)
+    if clip is None or not isinstance(reason, str) or len(reason) > 300 or not reason.isprintable():
+        raise ValueError("受付番号と保留理由（300字以内）を確認してください。")
+    path = _note(reviews, key, clip)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_json_atomic(path, {"reason": reason.strip()})
+
+
+def progress(reviews, key=None):
+    if key is None:
+        last = reviews.folder.parent / "last_series.json"
+        if not last.exists():
+            return {"batch": None}
+        key = json.loads(last.read_text(encoding="utf-8"))["batch"]
+    job = load_job(reviews, key)
+    done = held = 0
+    rows = []
+    for clip in job["clips"]:
+        digest = clip["video_sha256"]
+        note = _note(reviews, key, clip)
+        reason = ""
+        status = "待機中"
+        if (reviews.folder / (digest + ".json")).exists():
+            try:
+                reviews.read(digest)
+                status = "登録済み"
+                done += 1
+            except (ValueError, OSError):
+                reason = "登録済みJSONを読み込めません。確認が必要です。"
+        elif note.exists():
+            reason = json.loads(note.read_text(encoding="utf-8"))["reason"]
+        if reason:
+            status = "保留"
+            held += 1
+        rows.append(dict(clip, status=status, reason=reason))
+    return {**job, "batch": key, "clips": rows, "done": done, "held": held,
+            "pending": len(rows) - done - held, "duration_s": sum(c["duration_s"] for c in rows),
+            "prompt": request_text(ROOT, key) if done + held < len(rows) else ""}
+
+
+def checked_source(job, clip):
+    folder = local_folder(job["folder"])
+    path = folder / clip["video_name"]
+    if (path.is_symlink() or not path.is_file() or path.resolve().parent != folder
+            or file_hash(path) != clip["video_sha256"]):
+        raise ValueError("受付後に動画が変更されました。")
+    return path
+
+
+def next_clip(reviews, key):
+    state = progress(reviews, key)
+    item = next((c for c in state["clips"] if c["status"] == "待機中"), None)
+    path = error = None
+    if item:
+        try:
+            path = str(checked_source(state, item))
+        except (OSError, ValueError) as exc:
+            error = str(exc)
+    return {k: state[k] for k in ("batch", "folder", "player", "role", "character", "done", "held", "pending")} | {
+        "clip": item, "path": path, "error": error}
+
+
+def prepare(reviews, folder, *, role="自分", player="自動", character="舞", sf6_only=True,
+            recorded_on=None):
     directory = local_folder(folder)
+    day = None
+    if recorded_on not in (None, ""):
+        try:
+            day = date.fromisoformat(recorded_on)
+        except (TypeError, ValueError):
+            raise ValueError("録画日は年月日で指定してください。") from None
     if (role not in ("自分", "プロ", "その他") or player not in ("自動", "P1", "P2")
             or type(sf6_only) is not bool or not isinstance(character, str)
             or not character.isprintable() or not 1 <= len(character.strip()) <= 40):
         raise ValueError("区分・プレイヤー・キャラクターを確認してください。")
     report, clips, seen = [], [], set()
-    base = reviews.folder.parent / "review_batches"
     for path in sorted(directory.iterdir(), key=lambda p: p.name.casefold()):
         if path.suffix.lower() not in SUFFIXES | {".mkv"} or (sf6_only and not RECORDING.match(path.name)):
             continue
@@ -80,6 +195,9 @@ def prepare(reviews, folder, *, role="自分", player="自動", character="舞",
             if path.is_symlink() or not path.is_file() or path.resolve().parent != directory:
                 item["status"] = "リンク・対象外"
                 continue
+            if day and _recorded_day(path) != day:
+                report.pop()
+                continue
             if path.suffix.lower() == ".mkv":
                 item["status"] = "MP4に再多重化が必要"
                 continue
@@ -87,7 +205,7 @@ def prepare(reviews, folder, *, role="自分", player="自動", character="舞",
                 item["status"] = "ファイル名を確認"
                 continue
             digest, duration = inspect_clip(path)
-            item.update(duration_s=duration, video_sha256=digest)
+            item.update(duration_s=duration, video_sha256=digest, short=duration < 30)
             if digest in seen:
                 item["status"] = "重複"
                 continue
@@ -111,18 +229,15 @@ def prepare(reviews, folder, *, role="自分", player="自動", character="舞",
     if clips:
         job = {"schema": "sf6.review-batch.v1", "folder": str(directory), "role": role,
                "player": player, "character": character.strip(), "clips": clips}
-        key = json_hash(job)
-        base.mkdir(parents=True, exist_ok=True)
-        job_path = base / (key + ".json")
-        if not job_path.exists():
-            write_json_atomic(job_path, job)
+        key = _save_job(reviews, job)
     return {"folder": str(directory), "items": report, "pending": len(clips), "batch": key}
 
 
 def request_text(root, key):
-    return (f"{root} の docs/review_batch.md に従って、受付ID {key} の未解析動画を順に直接解析してください。"
+    return (f"$sf6-replay-review で {root} の docs/review_batch.md に従い、受付ID {key} の待機中の動画を最後まで順に直接解析してください。"
             "舞は docs/mai_setplay.md に従い、セットプレイ選択を中央・端別に記録してください。"
-            "各試合をアプリに登録し、完了数と保留理由を報告してください。")
+            "動画を結合せず、1本ごとに別のJSONを作成・登録し、私の追加指示を待たずに次の1本へ進んでください。"
+            "個別の問題は保留理由を記録して次へ進み、最後に進捗を報告してください。")
 
 
 def load_job(reviews, key):
@@ -137,9 +252,9 @@ def load_job(reviews, key):
 
 def pending(reviews, key, numbers=None):
     job = load_job(reviews, key)
-    job["clips"] = [clip for clip in job["clips"]
-                    if (numbers is None or clip["number"] in numbers)
-                    and not (reviews.folder / (clip["video_sha256"] + ".json")).exists()]
+    waiting = {c["number"] for c in progress(reviews, key)["clips"] if c["status"] == "待機中"}
+    job["clips"] = [c for c in job["clips"] if c["number"] in waiting
+                    and (numbers is None or c["number"] in numbers)]
     return job
 
 
@@ -152,10 +267,7 @@ def register(reviews, key, result):
     if (not clip or clip["video_name"] != doc["video_name"] or abs(clip["duration_s"] - doc["duration_s"]) > .5
             or doc["role"] != job["role"] or job["player"] not in ("自動", doc["player"])):
         raise ValueError("動画名・長さ・ハッシュ・分析対象が受付内容と一致しません。")
-    folder = local_folder(job["folder"])
-    path = folder / clip["video_name"]
-    if path.is_symlink() or path.resolve().parent != folder or file_hash(path) != digest:
-        raise ValueError("受付後に動画が変更されました。")
+    path = checked_source(job, clip)
     if (reviews.folder / (digest + ".json")).exists():
         raise ValueError("この試合は登録済みです。更新はアプリのJSON読み込みで行ってください。")
     reviews.remember_video(digest, path)
@@ -171,6 +283,21 @@ def main():
     scan.add_argument("--player", choices=["自動", "P1", "P2"], default="自動")
     scan.add_argument("--character", default="舞")
     scan.add_argument("--all-names", action="store_true")
+    scan.add_argument("--date", help="録画開始日 YYYY-MM-DD")
+    select = commands.add_parser("queue")
+    select.add_argument("id")
+    select.add_argument("--only", nargs="+", type=int, required=True)
+    commands.add_parser("status").add_argument("id", nargs="?")
+    commands.add_parser("next").add_argument("id")
+    media = commands.add_parser("media", help="選択した1本の解析用軽量MP4をローカルで作成")
+    media.add_argument("id")
+    media.add_argument("number", type=int)
+    for name in ("hold", "retry"):
+        action = commands.add_parser(name)
+        action.add_argument("id")
+        action.add_argument("number", type=int)
+        if name == "hold":
+            action.add_argument("reason")
     remaining = commands.add_parser("pending")
     remaining.add_argument("id")
     remaining.add_argument("--only", nargs="+", type=int)
@@ -182,15 +309,34 @@ def main():
     try:
         if args.command == "scan":
             result = prepare(reviews, str(args.folder.absolute()), role=args.role, player=args.player,
-                             character=args.character, sf6_only=not args.all_names)
+                             character=args.character, sf6_only=not args.all_names, recorded_on=args.date)
             if result["batch"]:
                 result["prompt"] = request_text(ROOT, result["batch"])
+        elif args.command == "queue":
+            result = progress(reviews, queue(reviews, args.id, args.only))
+        elif args.command == "status":
+            result = progress(reviews, args.id)
+        elif args.command == "media":
+            from .review_media import make_proxy
+            job = pending(reviews, args.id, [args.number])
+            if not job["clips"]:
+                raise ValueError("指定した番号は待機中ではありません。")
+            clip = job["clips"][0]
+            output = make_proxy(checked_source(job, clip), reviews.folder.parent / "review_media", clip)
+            result = {"input_for_review": str(output), "original": clip}
+        elif args.command == "next":
+            result = next_clip(reviews, args.id)
+        elif args.command in ("hold", "retry"):
+            if args.command == "hold" and not args.reason.strip():
+                raise ValueError("保留理由が必要です。")
+            hold(reviews, args.id, args.number, args.reason if args.command == "hold" else "")
+            result = next_clip(reviews, args.id)
         elif args.command == "pending":
             result = pending(reviews, args.id, args.only)
         else:
             result = {"registered": register(reviews, args.id, args.result)}
         print(json.dumps(result, ensure_ascii=False, indent=2))
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, av.error.FFmpegError) as exc:
         cli.error(str(exc))
 
 
