@@ -11,6 +11,26 @@ from sf6_analysis.review_batch import hold, load_job, next_clip, pending, prepar
 from sf6_analysis.review_media import make_proxy
 
 
+def audited(doc):
+    """Synthetic, one-round KO with a nonstandard starting HP and overkill."""
+    hit = dict(id="d1", round=1, start_s=.2, end_s=.9, zone="中央", side="被", kind="コンボ",
+               starter="打撃", phase="立ち回り", hit="NH", moves=["立ち中P", "奮迅脚～昇龍拳"],
+               damage=1100, hp_loss=1000, note="テスト用のKO。", spent=dict(drive=0, sa=0, flame=0))
+    contact = dict(round=1, start_s=.2, end_s=.4, zone="中央", move="立ち中P", note="初段",
+                   outcome="被弾", damage_id="d1")
+    check = dict(round=1, start_s=0, end_s=1.5, result="KO", ko_ids=["d1"], player_hp=[1000, 0],
+                 opponent_hp=[1200, 1200], evidence="体力設定と入力履歴、決着を照合",
+                 counts=dict(given=0, taken=1, attack=0, defense=0, contacts=1, impacts=0,
+                             antiairs=0, drive=0, burnouts=0))
+    doc["opponent"] = "ケン"
+    doc["events"][0].update(start_s=0, end_s=1, zone="中央", damage_ids=["d1"], damage=1100, damage_side="被",
+                            moves=list(hit["moves"]), observation="立ち中Pから奮迅脚～昇龍拳")
+    doc["combat"] = dict(rounds=1, round_checks=[check], coverage="開幕からKOまで", setplay_coverage="全件",
+                         damage=[hit], wakeups=[], contacts=[contact], drive=[], burnouts=[], antiairs=[],
+                         drive_note="入力とゲージを照合", rate_note="全接触を確認")
+    return doc
+
+
 def movie(path, offset=0):
     with av.open(str(path), "w") as out:
         stream = out.add_stream("mpeg4", rate=10)
@@ -49,7 +69,7 @@ def test_folder_batch_registration_and_resume(tmp_path):
                video_name=clip.name, duration_s=1.5, video_sha256=digest, summary="概要",
                events=[dict(round=1, start_s=0, end_s=1, title="場面", category="対空", rating="注目",
                             observation="打撃", advice="確認")])
-    for change in (dict(role="プロ"), dict(player="P2"), dict(video_name="other.mp4"),
+    for change in (dict(character="ケン"), dict(role="プロ"), dict(player="P2"), dict(video_name="other.mp4"),
                    dict(video_sha256="a"*64), dict(duration_s=10)):
         result.write_text(json.dumps(dict(doc, **change)))
         with pytest.raises(ValueError):
@@ -61,6 +81,11 @@ def test_folder_batch_registration_and_resume(tmp_path):
     clip.write_bytes(raw)
     series = queue(library, key, [1])
     assert next_clip(library, series)["path"] == str(clip)
+    with pytest.raises(ValueError, match="要再確認"):
+        register(library, series, result)
+    assert not library.folder.exists()
+    assert progress(library)["pending"] == 1
+    result.write_text(json.dumps(audited(doc)))
     assert register(library, series, result) == digest
     assert progress(library)["done"] == 1
     assert next_clip(library, series)["clip"] is None
@@ -144,6 +169,13 @@ def test_one_request_produces_separate_match_results(tmp_path):
     scan = prepare(library, str(tmp_path))
     key = queue(library, scan["batch"], [1, 2, 3])
     assert key in progress(library)["prompt"]
+    assert "単独解析" in progress(library)["prompt"]
+    scoped = next_clip(library, key, [3])
+    assert scoped["clip"]["number"] == 3
+    assert "--only 3" in scoped["task"]
+    assert Path(scoped["draft_dir"]).parts[-2:] == (key, "3")
+    with pytest.raises(ValueError):
+        next_clip(library, key, [0])
     hold(library, key, 2, "表示が途中から")
     results = []
     while (item := next_clip(library, key)["clip"]) is not None:
@@ -153,7 +185,7 @@ def test_one_request_produces_separate_match_results(tmp_path):
                    video_name=item["video_name"], video_sha256=item["video_sha256"],
                    duration_s=item["duration_s"], events=[dict(round=1, start_s=0, end_s=1,
                    title="場面", category="対空", rating="注目", observation="打撃", advice="確認")])
-        result.write_text(json.dumps(doc))
+        result.write_text(json.dumps(audited(doc)))
         results.append(register(library, key, result))
         assert len(results) <= 2
     assert len(set(results)) == len(library.catalog()["items"]) == 2

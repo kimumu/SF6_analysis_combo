@@ -31,6 +31,10 @@
 }
 ```
 
+## 新規解析の品質確認
+
+上のJSONは部分例です。単独・連続の新規解析は [確認手順](review_quality.md) に沿って各Rの round_checks、被ダメージと contacts.damage_id、解説の damage_ids を照合します。全件の検査で読めない値を0に置き換えず、記録の不足は再確認または保留にしてください。
+
 ## セットプレイ選択
 
 舞の攻め側の `wakeups` に [セットプレイ選択の記録手順](mai_setplay.md) に沿って `setplay` を追加し、`combat.setplay_coverage` に範囲を記録します。直前の締めは `source_id`、起き攻めで起きたダメージは `links` に分けます。過去のJSONはそのまま読み込めます。

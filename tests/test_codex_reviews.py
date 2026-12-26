@@ -299,3 +299,27 @@ def test_impact_guard_consequence_is_separate_from_direct_hit(effect):
         copy["combat"]["contacts"][0].update(invalid)
         with pytest.raises(ValueError):
             validate_review(copy)
+
+
+def test_poison_after_display_needs_measured_interval_and_exact_sum():
+    doc = sample()
+    doc["opponent"] = "A.K.I."
+    hit = dict(id="p", round=1, start_s=1, end_s=4.5, note="表示が消えてからも毒で減少。",
+               side="被", damage=2588, hp_loss=2756, kind="コンボ", phase="守勢", starter="インパクト",
+               hit="NH", moves=["立ち強K", "紫泡撤"], spent=dict(drive=0, sa=0, flame=0))
+    doc["combat"] = dict(coverage="検証", damage=[hit], wakeups=[])
+    with pytest.raises(ValueError):
+        validate_review(doc)
+    hit["post_poison"] = dict(start_s=1.7, end_s=4.5, hp_loss=168)
+    assert validate_review(doc) == doc
+    for change in (dict(hp_loss=169), dict(hp_loss=True), dict(start_s=0), dict(end_s=4.6),
+                   dict(start_s=4.5), dict(end_s=None)):
+        bad = deepcopy(doc)
+        bad["combat"]["damage"][0]["post_poison"].update(change)
+        with pytest.raises(ValueError):
+            validate_review(bad)
+    for change in (dict(side="与"), dict(note="確認"), dict(hp_loss=None), dict(damage=None)):
+        bad = deepcopy(doc)
+        bad["combat"]["damage"][0].update(change)
+        with pytest.raises(ValueError):
+            validate_review(bad)

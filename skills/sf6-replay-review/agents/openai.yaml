@@ -1,4 +1,4 @@
 interface:
   display_name: "SF6 リプレイ解析"
-  short_description: "舞のセットプレイ選択を含む対戦動画を解析し、アプリに記録"
-  default_prompt: "$sf6-replay-review で指定した試合を読み込み、舞のセットプレイ選択を端と中央で分けて解析してください。"
+  short_description: "単独・連続ともに体力収支と技順を検査し、舞のセットプレイも記録"
+  default_prompt: "$sf6-replay-review で指定した動画を1試合ずつ単独と同じ手順で直接解析し、舞のセットプレイを中央・端別に記録してください。全ラウンドの体力収支と技順、接触を検査し、合格した試合だけ登録してください。"

@@ -19,7 +19,7 @@ FIELDS = {"schema", "title", "role", "player", "character", "opponent", "summary
           "video_name", "video_sha256", "duration_s", "events"}
 REQUIRED = {"round", "start_s", "end_s", "category", "rating", "title", "observation", "advice"}
 EXTRA = {"damage", "damage_side", "moves", "advantage_f", "opponent_hp_before", "gauge",
-         "comparison", "alternative", "uncertain", "zone"}
+         "comparison", "alternative", "uncertain", "zone", "damage_ids"}
 ZONES = ("中央", "自分が端", "相手が端", "不明")
 
 
@@ -68,6 +68,10 @@ def validate_review(doc):
         if "comparison" in e:
             _check(e["comparison"] not in pairs, prefix + "比較キーが重複しています。")
             pairs.add(e["comparison"])
+        if "damage_ids" in e:
+            ids = e["damage_ids"]
+            _check(isinstance(ids, list) and 1 <= len(ids) <= 1000 and all(_text(k, 50) for k in ids)
+                   and len(set(ids)) == len(ids), prefix + "ダメージIDを確認してください。")
         if "moves" in e:
             _check(isinstance(e["moves"], list) and 1 <= len(e["moves"]) <= 80
                    and all(_text(m, 80) for m in e["moves"]), prefix + "技の並びが不正です。")
@@ -91,6 +95,11 @@ def validate_review(doc):
                 for k, v in g.items()), prefix + "ゲージは [開始前, 終了後] で指定してください。")
     if "combat" in doc:
         _validate_combat(doc["combat"], duration, max(e["round"] for e in events))
+        for h in doc["combat"]["damage"]:
+            if "post_poison" in h:
+                attacker = doc["opponent" if h["side"] == "被" else "character"]
+                _check(attacker.strip().casefold().replace(".", "") in ("aki", "アキ"),
+                       "表示終了後の毒はA.K.I.の攻撃にのみ記録できます。")
     return doc
 
 
@@ -158,11 +167,15 @@ def _validate_setplay(row, by_id, used, label):
 
 
 def _validate_combat(combat, duration, last_round):
-    extra = {"drive", "burnouts", "drive_note", "rounds", "antiairs", "contacts", "rate_note", "setplay_coverage"}
+    extra = {"drive", "burnouts", "drive_note", "rounds", "antiairs", "contacts", "rate_note", "setplay_coverage", "round_checks"}
     _check(isinstance(combat, dict) and set(combat) - extra == {"damage", "wakeups", "coverage"}
            and _text(combat["coverage"], 600), "詳細集計の項目を確認してください。")
     rounds = combat.get("rounds", 99)
     _check(type(rounds) is int and last_round <= rounds <= 99, "総ラウンド数を確認してください。")
+    if "round_checks" in combat:
+        checks = combat["round_checks"]
+        _check(isinstance(checks, list) and len(checks) <= 99 and all(isinstance(x, dict) for x in checks),
+               "round_checks にラウンドごとのオブジェクトを指定してください。")
     if "rate_note" in combat:
         _check(_text(combat["rate_note"], 600), "成功率の集計範囲を確認してください。")
     if "drive_note" in combat:
@@ -172,11 +185,11 @@ def _validate_combat(combat, duration, last_round):
     by_id, linked, origins = {}, set(), set()
     burned, last_end = set(), 0
     for name, required, optional in [
-        ("damage", DAMAGE, {"punished", "setup_drive"}),
+        ("damage", DAMAGE, {"punished", "setup_drive", "post_poison"}),
         ("wakeups", WAKE, {"advantage_f", "setplay"}),
         ("drive", DRIVE, {"outcome"}),
         ("antiairs", TRIAL, set()),
-        ("contacts", TRIAL, {"impact", "impact_effect"}),
+        ("contacts", TRIAL, {"impact", "impact_effect", "damage_id"}),
         ("burnouts", BURNOUT, {"stun_s"}),
     ]:
         if name not in combat:
@@ -198,6 +211,8 @@ def _validate_combat(combat, duration, last_round):
                 outcomes = TRIAL_OUTCOMES[name] + (IMPACT_AVOIDED if impact is True else ())
                 _check(_text(row["move"], 100) and row["outcome"] in outcomes
                        and type(impact) is bool, label + "技・結果を確認してください。")
+                if "damage_id" in row:
+                    _check(_text(row["damage_id"], 50), label + "被ダメージIDを確認してください。")
                 if "impact_effect" in row:
                     _check(impact and row["outcome"] == "ガード" and row["impact_effect"] in ("壁やられ", "スタン"),
                            label + "インパクトのガード後の結果を確認してください。")
@@ -261,8 +276,17 @@ def _validate_damage(row, by_id, label):
            all(_text(move, 80) for move in row["moves"]), label + "技順を確認してください。")
     raw, loss = row["damage"], row["hp_loss"]
     _check(any(n is not None for n in (raw, loss)) and all(
-        n is None or type(n) is int and 0 < n <= 20000 for n in (raw, loss))
-        and (raw is None or loss is None or raw >= loss), label + "表示ダメージと実減少量を確認してください。")
+        n is None or type(n) is int and 0 < n <= 20000 for n in (raw, loss)), label + "表示ダメージと実減少量を確認してください。")
+    if "post_poison" in row:
+        tail = row["post_poison"]
+        _check(isinstance(tail, dict) and set(tail) == {"start_s", "end_s", "hp_loss"}
+               and _number(tail["start_s"]) and _number(tail["end_s"])
+               and row["start_s"] < tail["start_s"] < tail["end_s"] <= row["end_s"]
+               and raw is not None and type(tail["hp_loss"]) is int and tail["hp_loss"] > 0
+               and loss == raw + tail["hp_loss"] and "毒" in row["note"],
+               label + "表示終了後の毒の時間・根拠と実減少量を確認してください。")
+    else:
+        _check(raw is None or loss is None or raw >= loss, label + "表示ダメージと実減少量を確認してください。")
     spent = row["spent"]
     limits = {"drive": 30, "sa": 3, "flame": 5}
     _check(isinstance(spent, dict) and spent.keys() == limits.keys() and all(
@@ -312,8 +336,12 @@ class ReviewLibrary:
         items.sort(key=lambda item: (("自分", "プロ", "その他").index(item["role"]), item["video_name"]))
         return {"items": items, "invalid": errors}
 
-    def save(self, doc):
+    def save(self, doc, *, require_full=False):
         validate_review(doc)
+        # Old manual imports stay readable. New reviews, including reimports, must pass the same checks.
+        if require_full or "round_checks" in doc.get("combat", {}):
+            from .review_quality import require_quality
+            require_quality(doc)
         size = len(json.dumps(doc, ensure_ascii=False, indent=2).replace("\n", "\r\n").encode("utf-8"))
         _check(size + 2 <= MAX_BYTES, "整形後のJSONが2MBを超えます。")
         key = doc["video_sha256"]

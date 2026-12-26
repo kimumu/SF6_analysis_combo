@@ -484,6 +484,7 @@ export function createCombat({element:el, update, jump, clock:stamp}) {
       for (const s of [e.kind,label('hit',e.hit),'実減少 '+fmt(e.hp_loss),'表示 '+fmt(e.damage),meter(e)])
         badges.append(el('span',s));
       if(e.setup_drive) badges.append(el('span','前段D '+e.setup_drive));
+      if(e.post_poison) badges.append(el('span','実減少のうち表示終了後の毒 '+fmt(e.post_poison.hp_loss)));
       if(e.punished) root.append(el('p','反撃対象　'+e.punished,'rv-coach'));
       root.append(el('p',e.moves.join(' → '),'rv-combo'));
     } else {

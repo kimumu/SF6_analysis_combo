@@ -11,7 +11,8 @@ import sys
 
 import av
 
-from .codex_reviews import DIGEST, MAX_BYTES, ReviewLibrary, decode_review
+from .codex_reviews import DIGEST, ReviewLibrary
+from .review_quality import quality_issues, read_draft, require_quality
 from .io.export import write_json_atomic
 from .provenance import file_hash, json_hash
 
@@ -159,9 +160,13 @@ def checked_source(job, clip):
     return path
 
 
-def next_clip(reviews, key):
+def next_clip(reviews, key, numbers=None):
     state = progress(reviews, key)
-    item = next((c for c in state["clips"] if c["status"] == "待機中"), None)
+    if numbers is not None and (not numbers or any(type(i) is not int or not 1 <= i <= len(state["clips"])
+                                                  for i in numbers)):
+        raise ValueError("受付番号を確認してください。")
+    item = next((c for c in state["clips"] if c["status"] == "待機中"
+                 and (numbers is None or c["number"] in numbers)), None)
     path = error = None
     if item:
         try:
@@ -169,7 +174,9 @@ def next_clip(reviews, key):
         except (OSError, ValueError) as exc:
             error = str(exc)
     return {k: state[k] for k in ("batch", "folder", "player", "role", "character", "done", "held", "pending")} | {
-        "clip": item, "path": path, "error": error}
+        "clip": item, "path": path, "error": error,
+        "draft_dir": str(reviews.folder.parent / "drafts" / key / str(item["number"])) if item else None,
+        "task": single_request(key, item["number"]) if item and path else None}
 
 
 def prepare(reviews, folder, *, role="自分", player="自動", character="舞", sf6_only=True,
@@ -233,9 +240,19 @@ def prepare(reviews, folder, *, role="自分", player="自動", character="舞",
     return {"folder": str(directory), "items": report, "pending": len(clips), "batch": key}
 
 
+def single_request(key, number):
+    return (f"$sf6-replay-review で受付ID {key} の番号 {number} だけを担当。"
+            f"python -m sf6_analysis.review_batch next {key} --only {number} で対象を再確認し、docs/review_quality.md に従う。"
+            "元動画の各Rを個別に確認して指定されたdraft_dirへ保存。checkで不一致を再検査する。"
+            "登録・保留・別の動画の処理はせず、番号・検査結果・未解決の時刻のみ返してください。")
+
+
 def request_text(root, key):
     return (f"$sf6-replay-review で {root} の docs/review_batch.md に従い、受付ID {key} の待機中の動画を最後まで順に直接解析してください。"
+            "docs/review_quality.md の単独解析と同じ基準を適用。履歴を引き継がないサブエージェントを"
+            "使える場合は1本ずつ別の担当に依頼し、使えない場合も1本ずつ各Rの下書きを保存してください。"
             "舞は docs/mai_setplay.md に従い、セットプレイ選択を中央・端別に記録してください。"
+            "両者の実減少、KO、技順、全接触を照合し、checkを通った試合だけregisterしてください。"
             "動画を結合せず、1本ごとに別のJSONを作成・登録し、私の追加指示を待たずに次の1本へ進んでください。"
             "個別の問題は保留理由を記録して次へ進み、最後に進捗を報告してください。")
 
@@ -260,16 +277,23 @@ def pending(reviews, key, numbers=None):
 
 def register(reviews, key, result):
     job = load_job(reviews, key)
-    with result.open("rb") as f:
-        doc = decode_review(f.read(MAX_BYTES + 1))
+    doc = read_draft(result)
     digest = doc["video_sha256"]
     clip = next((c for c in job["clips"] if c["video_sha256"] == digest), None)
     if (not clip or clip["video_name"] != doc["video_name"] or abs(clip["duration_s"] - doc["duration_s"]) > .5
-            or doc["role"] != job["role"] or job["player"] not in ("自動", doc["player"])):
+            or doc["role"] != job["role"] or job["player"] not in ("自動", doc["player"])
+            or doc["character"].casefold() != job["character"].casefold()):
         raise ValueError("動画名・長さ・ハッシュ・分析対象が受付内容と一致しません。")
+    drafts = (reviews.folder.parent / "drafts").resolve()
+    draft = result.resolve() if result.is_dir() else result.resolve().parent
+    if draft.is_relative_to(drafts):
+        if draft != drafts / key / str(clip["number"]):
+            raise ValueError("作業フォルダの受付番号と動画が一致しません。")
     path = checked_source(job, clip)
     if (reviews.folder / (digest + ".json")).exists():
         raise ValueError("この試合は登録済みです。更新はアプリのJSON読み込みで行ってください。")
+    # Quality failures must not update source bindings, histories or the registered count.
+    require_quality(doc)
     reviews.remember_video(digest, path)
     return reviews.save(doc)
 
@@ -288,7 +312,11 @@ def main():
     select.add_argument("id")
     select.add_argument("--only", nargs="+", type=int, required=True)
     commands.add_parser("status").add_argument("id", nargs="?")
-    commands.add_parser("next").add_argument("id")
+    nxt = commands.add_parser("next")
+    nxt.add_argument("id")
+    nxt.add_argument("--only", nargs="+", type=int)
+    check = commands.add_parser("check", help="単独・連続共通の品質検査。JSONまたは各Rの下書きフォルダを指定")
+    check.add_argument("result", type=Path)
     media = commands.add_parser("media", help="選択した1本の解析用軽量MP4をローカルで作成")
     media.add_argument("id")
     media.add_argument("number", type=int)
@@ -324,8 +352,12 @@ def main():
             clip = job["clips"][0]
             output = make_proxy(checked_source(job, clip), reviews.folder.parent / "review_media", clip)
             result = {"input_for_review": str(output), "original": clip}
+        elif args.command == "check":
+            doc = read_draft(args.result)
+            errors = quality_issues(doc)
+            result = {"ok": not errors, "video_sha256": doc["video_sha256"], "issues": errors}
         elif args.command == "next":
-            result = next_clip(reviews, args.id)
+            result = next_clip(reviews, args.id, args.only)
         elif args.command in ("hold", "retry"):
             if args.command == "hold" and not args.reason.strip():
                 raise ValueError("保留理由が必要です。")
@@ -336,6 +368,8 @@ def main():
         else:
             result = {"registered": register(reviews, args.id, args.result)}
         print(json.dumps(result, ensure_ascii=False, indent=2))
+        if args.command == "check" and not result["ok"]:
+            raise SystemExit(1)
     except (ValueError, OSError, av.error.FFmpegError) as exc:
         cli.error(str(exc))
 

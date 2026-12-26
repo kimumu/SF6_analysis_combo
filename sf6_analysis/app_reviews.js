@@ -333,20 +333,6 @@ export function createReviews({api, token}) {
     cancelAnimationFrame(animation);
     $('rvPlay').textContent = '区間再生';
   }
-  function mode(review) {
-    if (review) $('video').pause();
-    else pause();
-    $('reviews').hidden = !review;
-    $('framePanel').hidden = review;
-    $('reviewMode').setAttribute('aria-pressed', String(review));
-    $('frameMode').setAttribute('aria-pressed', String(!review));
-    $('appFootnote').textContent = review ? '解析JSONは analysis/app_runs/codex_reviews に保存されます。'
-      : '選択したファイルと結果は analysis/app_runs に保存されます。';
-  }
-  $('reviewMode').onclick = () => mode(true);
-  $('frameMode').onclick = () => mode(false);
-  mode(true);
-
   function showTime(t) {
     $('rvClock').textContent = clock(t);
     pointer.style.left = Math.min(100, 100 * t / doc.duration_s) + '%';
@@ -623,10 +609,9 @@ export function createReviews({api, token}) {
   window.addEventListener('hashchange', () => {
     if (stopped) return;
     const query = new URLSearchParams(location.hash.slice(1));
-    if(query.get('view')==='compare') {mode(true);openComparison();return;}
+    if(query.get('view')==='compare') {openComparison();return;}
     const id = query.get('review') || (query.has('view') && doc?.video_sha256);
     if (catalog.some(item => item.video_sha256 === id)) {
-      mode(true);
       openMatch(id, null, query.has('t') ? Number(query.get('t')) : undefined,query.get('view') || 'events',
         query.get('row'),query.get('at'),query.has('split'));
     }
