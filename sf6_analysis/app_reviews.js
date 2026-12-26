@@ -84,7 +84,7 @@ function setupSeries(api, showMatch) {
     prompt.value=state.prompt;
     prompt.hidden=copy.hidden=!state.prompt;
     notice.textContent=state.prompt?
-      '依頼文をCodexに1回送ると、待機中の動画を1本ずつ解析し、試合ごとに別のJSONで登録します。解析時に映像が動画理解サービスに送信されます。':
+      '依頼文をCodexに1回送ると、待機中の動画を1本ずつ解析します。体力・技順・接触の照合を通った試合を個別に登録し、要確認の試合は保留します。解析時に映像が動画理解サービスに送信されます。':
       state.held?'待機中の試合はありません。保留理由を確認して再試行できます。':'全試合の登録が完了しました。';
     list.replaceChildren();
     for(const item of state.clips) {
@@ -233,7 +233,7 @@ export function setupBatch(api, showMatch) {
       queue.disabled=!selected.length;
       const subset=selected.length!==result.pending;
       prompt.value=selected.length ? result.prompt+(subset?
-        ' 対象は受付番号 '+selected.join('、')+' のみです。pending に --only '+selected.join(' ')+' を指定してください。':''):'';
+        ' 対象は受付番号 '+selected.join('、')+' のみです。next と pending に --only '+selected.join(' ')+' を指定してください。':''):'';
       request.hidden=!prompt.value;
       message.textContent=result.items.length+'件を確認。未解析 '+result.pending+'件のうち '+selected.length+'件を選択中です。'+
         (result.items.some(c=>c.short && c.number)?'30秒未満の録画は初期選択から外しています。':'');

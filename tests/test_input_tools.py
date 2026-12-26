@@ -1,7 +1,5 @@
 from dataclasses import replace
 from fractions import Fraction
-from pathlib import Path
-import csv
 import json
 
 import av
@@ -11,13 +9,12 @@ import pytest
 
 from sf6_analysis.calibration import calibrate, save_png
 from sf6_analysis.capture.quality import inspect_video
+from sf6_analysis.capture.register import register_video
+from sf6_analysis.capture.setup import capture_check, inspect_obs_profile
 from sf6_analysis.cli import main
-from sf6_analysis.config import load_config
-from sf6_analysis.io.video_source import Timeline, VideoSource
-from sf6_analysis.pipeline import run_foundation
+from sf6_analysis.io.video_source import VideoSource
 from sf6_analysis.profiles import load_profile
 from sf6_analysis.provenance import file_hash
-from sf6_analysis.scene import ManualSegments, SceneManager
 
 
 @pytest.fixture
@@ -38,9 +35,7 @@ def inputs(tmp_path):
                "fields": {"p1_hp": {"rect": [0, 0, 8, 8]}}, "anchors": []}
     profile_path = tmp_path / "profile.json"
     profile_path.write_text(json.dumps(profile), encoding="utf-8")
-    config = {"config_version": "2.0", "match_id": "scene_test", "input": {"video": "clip.mkv"},
-              "analysis": {"stage": "foundation"}, "output": {"root": "runs"}}
-    return video, profile, profile_path, config
+    return video, profile, profile_path
 
 
 def profile_from(inputs):
@@ -163,65 +158,6 @@ def test_calibration_produces_editable_profile_previews_and_crops(inputs, tmp_pa
     assert missing["status"] == "partial" and len(missing["frames"]) == 1
 
 
-def manual_file(tmp_path, video, ranges, boundaries=None):
-    path = tmp_path / "segments.json"
-    path.write_text(json.dumps({"schema_version": "1.0", "video_sha256": file_hash(video),
-                               "ranges": ranges, "boundaries": boundaries or []}), encoding="utf-8")
-    return path
-
-
-def test_manual_labels_gaps_and_boundaries_join_all_csvs(inputs, tmp_path):
-    manual = manual_file(tmp_path, inputs[0], [{"start_video_frame_index": 1, "end_video_frame_index": 2,
-                                               "round_id": 1, "phase": "playing"}],
-                         [{"video_frame_index": 4, "reason": "replay_seek"}])
-    config = inputs[3]
-    config["input"]["manual_segments_file"] = str(manual)
-    config["hud_profile"] = str(inputs[2])
-    path = tmp_path / "run.json"
-    path.write_text(json.dumps(config), encoding="utf-8")
-    result = run_foundation(load_config(path, tmp_path))
-    assert result["run_status"] == "complete"
-    directory = Path(result["run_dir"])
-    with (directory / "frames.csv").open(newline="", encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
-    assert [r["round_id"] for r in rows] == ["", "1", "1", "", ""]
-    assert [r["phase"] for r in rows] == ["unknown", "playing", "playing", "unknown", "unknown"]
-    with (directory / "frame_timing.csv").open(newline="", encoding="utf-8") as f:
-        assert [r["segment_id"] for r in csv.DictReader(f)] == ["1", "2", "2", "3", "4"]
-    with (directory / "scene_observations.csv").open(newline="", encoding="utf-8") as f:
-        scenes = list(csv.DictReader(f))
-    assert len(scenes) == 5 and scenes[1]["method"] == "manual"
-    metadata = json.loads((directory / "metadata.json").read_text(encoding="utf-8"))
-    assert metadata["manual_segments"]["sha256"] == file_hash(manual)
-    # New run state must not inherit labels/rounds from the previous video's end.
-    result2 = run_foundation(load_config(path, tmp_path))
-    with (Path(result2["run_dir"]) / "frames.csv").open(newline="", encoding="utf-8") as f:
-        assert next(csv.DictReader(f))["round_id"] == ""
-
-
-def test_annotations_reject_wrong_source_overlaps_and_invalid_round(inputs, tmp_path):
-    path = manual_file(tmp_path, inputs[0], [])
-    with pytest.raises(ValueError, match="video_sha256"):
-        ManualSegments(path, "0" * 64)
-    path = manual_file(tmp_path, inputs[0], [{"start_video_frame_index": 0, "end_video_frame_index": 3},
-                                            {"start_video_frame_index": 3, "end_video_frame_index": 4}])
-    with pytest.raises(ValueError, match="disjoint"):
-        ManualSegments(path, file_hash(inputs[0]))
-    path = manual_file(tmp_path, inputs[0], [{"start_video_frame_index": 0, "end_video_frame_index": 3, "round_id": True}])
-    with pytest.raises(ValueError):
-        ManualSegments(path, file_hash(inputs[0]))
-
-
-def test_visual_cut_and_black_frames_are_candidates_not_rounds():
-    timeline, manager = Timeline(), SceneManager()
-    first = manager.apply(timeline.observe(0, 0, Fraction(1, 60), np.zeros((16, 16, 3), dtype=np.uint8)))
-    second = manager.apply(timeline.observe(1, 1, Fraction(1, 60), np.full((16, 16, 3), 255, dtype=np.uint8)))
-    assert "black_frame_candidate" in first.scene_flags
-    assert "scene_change_candidate" in second.scene_flags
-    assert first.segment_id == second.segment_id and first.round_id is second.round_id is None
-    assert first.phase == second.phase == "unknown"
-
-
 def test_cli_full_inspection_and_calibration(inputs, tmp_path, capsys):
     assert main(["inspect", str(inputs[0]), "--full", "--expected-size", "16x16",
                  "--output", str(tmp_path / "cli.json")]) == 0
@@ -229,28 +165,6 @@ def test_cli_full_inspection_and_calibration(inputs, tmp_path, capsys):
     assert main(["calibrate", str(inputs[0]), "--profile", str(inputs[2]), "--frames", "0,2",
                  "--output", str(tmp_path / "cli_calibration")]) == 0
     assert json.loads(capsys.readouterr().out)["frames"] == 2
-
-
-def test_manual_and_timing_boundaries_combine_without_losing_annotation(inputs, tmp_path):
-    path = manual_file(tmp_path, inputs[0], [{"start_video_frame_index": 0, "end_video_frame_index": 3,
-                                            "round_id": 2, "phase": "playing"}],
-                       [{"video_frame_index": 1, "reason": "cut"}])
-    manager = SceneManager(ManualSegments(path, file_hash(inputs[0])))
-    timeline = Timeline()
-    first = manager.apply(timeline.observe(0, 10, Fraction(1, 60)))
-    second = manager.apply(timeline.observe(1, 9, Fraction(1, 60)))
-    assert second.segment_id == first.segment_id + 1
-    assert "timing_discontinuity" in second.boundary_reason and "cut" in second.boundary_reason
-    assert second.boundary_source == "mixed" and second.round_id == 2
-
-
-def test_manual_extent_and_typo_are_rejected(inputs, tmp_path):
-    path = manual_file(tmp_path, inputs[0], [{"start_video_frame_index": 0, "end_video_frame_index": 99}])
-    with pytest.raises(ValueError, match="beyond"):
-        ManualSegments(path, file_hash(inputs[0])).validate_extent(5)
-    path = manual_file(tmp_path, inputs[0], [{"start_video_frame_index": 0, "end_video_frame_index": 4, "roudn_id": 1}])
-    with pytest.raises(ValueError, match="Unknown manual-range"):
-        ManualSegments(path, file_hash(inputs[0]))
 
 
 def test_calibration_copies_templates_so_profile_stays_usable(inputs, tmp_path):
@@ -272,3 +186,60 @@ def test_inspection_unknown_time_does_not_invent_static_duration(inputs, tmp_pat
     assert report["positive_intervals"]["count"] == 0
     assert report["longest_static_candidate_s"] == 0
     assert report["checks"]["timing"]["status"] == "review"
+
+
+def write_json(path, value):
+    path.write_text(json.dumps(value), encoding="utf-8")
+
+
+def test_capture_saved_settings_detect_failures_without_exposing_secrets(tmp_path):
+    ini = tmp_path / "basic.ini"
+    ini.write_text('[Video]\nBaseCX=1920\nBaseCY=1080\nOutputCX=1920\nOutputCY=1080\nFPSType=2\nFPSNum=60\nFPSDen=1\n'
+                   '[Output]\nMode=Advanced\n[AdvOut]\nRecFormat2=mkv\nRecRescale=false\nRecType=Standard\n'
+                   '[Service]\nKey=DO_NOT_PRINT_SECRET\n', encoding="utf-8")
+    scene = tmp_path / "scene.json"
+    write_json(scene, {"sources": [{"id": "window_capture", "settings": {"secret": "DO_NOT_PRINT_SECRET"}}]})
+    before = file_hash(ini), file_hash(scene)
+    result = capture_check(tmp_path / "check.json", obs_profile=ini, scene_collection=scene, recording_dir=tmp_path, min_free_gib=0)
+    assert result["checks"]["saved_video_settings"]["status"] == "pass"
+    assert result["checks"]["runtime_statistics"]["status"] == "review"
+    assert "DO_NOT_PRINT_SECRET" not in json.dumps(result)
+    assert before == (file_hash(ini), file_hash(scene))
+    ini.write_text(ini.read_text().replace('FPSNum=60', 'FPSNum=30').replace('RecRescale=false', 'RecRescale=true'))
+    write_json(scene, {"sources": [{"id": "game_capture"}]})
+    result = capture_check(tmp_path / "bad.json", obs_profile=ini, scene_collection=scene)
+    assert result["quality_status"] == "fail"
+    assert all(result["checks"][k]["status"] == "fail" for k in ("saved_video_settings", "recording_rescale", "capture_method"))
+
+
+def test_unknown_capture_settings_stay_unknown_and_ini_percent_does_not_interpolate(tmp_path):
+    ini = tmp_path / "unknown.ini"
+    ini.write_text('[Output]\nMode=Simple\n[SimpleOutput]\nFilePath=C:/Videos/100%\n', encoding="utf-8")
+    assert inspect_obs_profile(ini)["recording_directory"] == "C:/Videos/100%"
+    report = capture_check(tmp_path / "unknown.json", obs_profile=ini, obs_executable=tmp_path / "absent.exe")
+    assert report["checks"]["saved_video_settings"]["status"] == "review"
+    assert report["obs_executable"] is None and report["free_bytes"] is None
+    with pytest.raises(ValueError, match="already exists"):
+        capture_check(tmp_path / "unknown.json")
+
+
+def test_manual_registration_retains_video_and_unknown_obs_stats(inputs, tmp_path):
+    video = inputs[0]
+    original = file_hash(video)
+    report = register_video(video, tmp_path / "registered")
+    assert report["status"] == "partial"  # Synthetic 16x16 fails the 1080p capture contract.
+    assert report["quality_status"] == "fail" and report["obs_statistics"] is None
+    assert report["video"]["storage"] == "external_reference" and file_hash(video) == original
+    assert (tmp_path / "registered/preview.png").exists()
+    with pytest.raises(ValueError, match="already exists"):
+        register_video(video, tmp_path / "registered")
+    session = tmp_path / "session.json"
+    write_json(session, {"password": "secret"})
+    with pytest.raises(ValueError, match="Unknown capture"):
+        register_video(video, tmp_path / "rejected", session_path=session)
+    assert not (tmp_path / "rejected").exists()
+
+
+def test_cli_capture_check(tmp_path, capsys):
+    assert main(["capture", "check", "--output", str(tmp_path / "cli_capture.json")]) == 0
+    assert json.loads(capsys.readouterr().out)["quality_status"] == "review"

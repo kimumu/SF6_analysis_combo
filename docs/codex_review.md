@@ -57,7 +57,7 @@
 
 ## Codex向けデータ仕様
 
-舞の試合は [セットプレイ選択](mai_setplay.md) を参照し、攻め側の全ダウンから起き上がりの選択を記録します。
+新規の単独解析・連続解析は [1試合ごとの確認手順](review_quality.md) が共通です。下記の最小構造例は従来ファイルの説明用です。新規登録には combat と全ラウンドの round_checks が必要です。舞の試合は [セットプレイ選択](mai_setplay.md) を参照し、攻め側の全ダウンから起き上がりの選択を記録します。
 
 元動画の時刻を使用し、編集後の動画やゲーム内タイマーを基準にしないでください。対戦の文脈を決めるのは動画の内容です。ファイル名・SHA-256・動画の長さは対象のファイルから取得します。プロジェクト直下で以下のPythonコードを使えます。
 
@@ -75,7 +75,7 @@ with av.open(str(source)) as video:
 doc = decode_review(Path("review.json").read_bytes())
 assert doc["video_sha256"] == file_hash(source) and doc["video_name"] == source.name
 library = ReviewLibrary("analysis/app_runs", [Path("videos"), source.parent])
-library.save(doc)
+library.save(doc, require_full=True)
 ```
 
 以下は構造例です。ファイル名、ダイジェスト、秒数、解説は実際の録画に合わせてください。
@@ -110,6 +110,6 @@ library.save(doc)
 - UTF-8、整形後も2 MiB以内。上記例の上位の項目はすべて必須。追加の [combat](combat_log.md) は詳細集計用です。動画名はパスなしのMP4またはWebM、SHA-256は小文字の16進64桁。role は「自分」「プロ」「その他」、player は P1 または P2。
 - events は1〜1,000件。各場面に round（1〜99）、start_s、end_s、category、rating、title、observation、advice が必須です。開始を含み終了を含まない区間を重ねずに時刻順に並べます。
 - category は「立ち回り」「対空」「コンボ」「起き攻め」「被起き攻め」「セットプレイ選択」「守り」「ゲージ」「手癖」「リーサル」のいずれか、rating は「好判断」「改善」「注目」のいずれかです。
-- 任意項目は moves（技名の配列）、damage と damage_side（整数と「与」か「被」をセットで）、advantage_f（符号付き整数）、opponent_hp_before（開始時の相手体力）、gauge、comparison、alternative（未検証の代替案）、uncertain（要確認の場合は true）です。他のキーは使いません。
+- 任意項目は moves（技名の配列）、damage と damage_side（整数と「与」か「被」をセットで）、advantage_f（符号付き整数）、opponent_hp_before（開始時の相手体力）、gauge、comparison、alternative（未検証の代替案）、uncertain（要確認の場合は true）です。新規解析は明細との対応を damage_ids に記録します。
 - gauge は例として `{"drive":[3.5,null],"sa":[2,1],"flame":[0,5]}` のように開始前と終了後を記録します。drive は0〜6、sa は整数0〜3、flame は整数0〜5です。片側が不明なら null、両側とも読めない項目は省略します。
 - comparison は比較したい2本の対応区間に同じ文字列を付けます。1本の中で重複できません。ダメージは同じコンボの途中経過と合計を重複計上せず、不明な数値は省略してください。

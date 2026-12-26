@@ -1,1 +1,1 @@
-"""Streaming video input and versioned result output."""
+"""Recording input and JSON output."""

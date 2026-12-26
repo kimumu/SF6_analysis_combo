@@ -3,13 +3,17 @@ import hashlib
 import json
 from pathlib import Path
 
+from fractions import Fraction
+
+import av
+import numpy as np
 import pytest
 
 from sf6_analysis.capture.obs_controller import ObsClient, ObsError, RecordingOwner
 from sf6_analysis.capture.record import capture_obs, counter_deltas, finalized_file, COUNTERS, REQUESTS
 from sf6_analysis.cli import main
 from sf6_analysis.provenance import file_hash
-from test_foundation import sample
+
 
 
 class Clock:
@@ -186,11 +190,29 @@ def test_counter_reset_and_missing_sample_never_make_zero():
     assert all(value is None for value in counter_deltas(rows).values())
 
 
-def test_recording_connects_to_real_video_registration(wire,tmp_path,sample):
+@pytest.fixture
+def recording(tmp_path):
+    """Known VFR times with a nonzero origin and identical images (no dedup)."""
+    video = tmp_path / "sample.mkv"
+    pts = [1000, 1017, 1035, 1068, 1100]
+    with av.open(str(video), "w") as output:
+        stream = output.add_stream("ffv1", rate=60)
+        stream.width, stream.height, stream.pix_fmt = 16, 16, "yuv420p"
+        stream.time_base = Fraction(1, 1000)
+        stream.codec_context.time_base = Fraction(1, 1000)
+        for time in pts:
+            frame = av.VideoFrame.from_ndarray(np.zeros((16, 16, 3), dtype=np.uint8), format="rgb24")
+            frame.pts, frame.time_base = time, Fraction(1, 1000)
+            output.mux(stream.encode(frame))
+        output.mux(stream.encode())
+    return video
+
+
+def test_recording_connects_to_real_video_registration(wire, tmp_path, recording):
     from sf6_analysis.capture.register import register_video
-    wire.file_bytes=sample[0].read_bytes()
+    wire.file_bytes=recording.read_bytes()
     result=capture(wire,tmp_path,seconds=1,register=register_video)
-    assert result['recording']['sha256']==file_hash(sample[0])
+    assert result['recording']['sha256']==file_hash(recording)
     assert (tmp_path/'session/registered/capture_metadata.json').is_file()
     assert (tmp_path/'session/registered/preview.png').is_file()
     assert result['quality_status']=='fail'  # fixture is 16x16 VFR, not acceptable 1080p60

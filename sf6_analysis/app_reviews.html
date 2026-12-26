@@ -1,3 +1,19 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="sf6-token" content="__TOKEN__">
+  <title>SF6 リプレイ解析</title>
+  <link rel="stylesheet" href="/app_reviews.css">
+  <script type="module" src="/app_ui.js"></script>
+</head>
+<body>
+<main>
+<header>
+  <h1>SF6 リプレイ解析</h1>
+  <span class="tag">Codex解析・ローカル再生</span>
+</header>
 <section id="reviews" aria-label="Codex解析">
   <div class="card rv-head">
     <div class="rv-toolbar">
@@ -67,8 +83,8 @@
   </section>
   <div class="card" hidden id="rvEmpty">
     <h2>Codexで解析した対戦を開く</h2>
-    <p>「解析JSONを読み込む」から、元動画に対応するJSONを選んでください。</p>
-    <p>録画が「ビデオ」内の Captures またはプロジェクトの videos にあれば自動で照合します。別の場所からも選べます。</p>
+    <p>「連続解析・録画フォルダから一括依頼」で1試合から選べます。依頼文をCodexへ送り、登録後に「解析結果を再読み込み」を押してください。</p>
+    <p>手元に解析済みのJSONがあれば「解析JSONを読み込む」から追加できます。</p>
   </div>
   <section id="cpPanel" hidden aria-label="複数試合の比較">
     <div class="card cp-settings">
@@ -179,8 +195,15 @@
     </section>
   </div>
   <details class="rv-guide"><summary>Codex連携の使い方</summary>
-    <p>Codexに元動画とプロジェクト内の docs/codex_review.md を指定して解析を依頼し、受け取ったJSONを読み込みます。アプリからのAI呼び出しや外部送信はありません。</p>
+    <p>録画を選んで「連続解析にセット」を押し、依頼文を動画理解が使えるCodexに送信します。登録後は「進捗を確認」から結果を開けます。フォルダの確認は端末内で行い、解析時には対象動画が動画理解サービスへ送信される場合があります。</p>
     <p>複数のJSONをまとめて読み込めます。同じ元動画の解析は上書きされ、1試合として扱います。比較では試合ごとに自分・プロ・除外を指定できます。「自分が端」は各列の分析対象選手が端にいる状態です。</p>
     <p>場面を選んで「区間再生」。比較先のボタンで、同じ状況の別の試合へ移動できます。数値は表示を読み取れた場面のみで、代替案には未検証の提案を含みます。</p>
   </details>
 </section>
+<footer>
+  <span>解析JSONは analysis/app_runs/codex_reviews に保存されます。</span>
+  <button id="quit">アプリを終了</button>
+</footer>
+</main>
+</body>
+</html>

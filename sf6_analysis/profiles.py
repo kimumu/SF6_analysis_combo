@@ -1,4 +1,4 @@
-"""Validated v2 HUD profiles. Geometry validity does not prove HUD presence."""
+"""HUD layout profiles for recording checks. Geometry validity does not prove HUD presence."""
 from __future__ import annotations
 
 import json

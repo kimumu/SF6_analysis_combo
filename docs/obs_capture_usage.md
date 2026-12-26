@@ -1,16 +1,18 @@
-# OBS録画支援の試作版
+# OBSでCodex解析用の対戦動画を用意する
 
-更新日: 2026-10-04。C02のローカル接続、開始／停止、状態確認、統計採取、保存ファイル確認と登録を実装した。**模擬OBSによる制御検証済みで、実機の60秒録画×3回と録画安定性の受入は未完了。** ゲーム操作は手動で、ゲーム内部への接続は行わない。
+OBSを使って手動でリプレイを再生し、決めた秒数だけ録画する方法です。録画時間には全ラウンドと決着が入る余裕を持たせてください。直近の試合を終了まで自動で録画する場合は [直近1試合の録画](latest_replay.md) を使えます。
+
+**録画が終わったら** OBSの「録画の再多重化」でMKVをMP4に変換します。変換後のMP4を [録画フォルダからの依頼](review_batch.md) で選び、依頼文をCodexへ送信します。OBSの収録レポートとCodexが作る対戦の解析JSONは別々に保存されます。
 
 ## 初回の準備
 
-1. [既存の設定手順](evaluation_capture_usage.md#専用設定を作る手順)に従い、OBSに専用プロファイルとシーンを用意する。既存設定の自動変更は行わない。
+1. OBSに専用プロファイルとシーンを用意する。既存設定の自動変更は行わない。
 2. OBSのWebSocketサーバーを有効にし、認証を有効にする。既定ポートは4455。接続は127.0.0.1固定で、リモート接続・認証なし接続・プロキシ経由の接続には対応しない。
 3. プログラム画面のシーン名を`SF6 Analysis`等に固定し、その名前をコマンドへ指定する。シーン直下の可視ソースはOSのウィンドウキャプチャまたは画面キャプチャ1つにする。グループ、入れ子シーン、他の可視ソースを含む構成は今回の自動録画対象外。
 4. 基本／出力解像度を1920×1080、FPSを60、録画形式をMKVとする。詳細出力モードでは標準録画・録画側の追加リサイズ無効が必要。OBSの録画先とコマンドの`--recording-dir`を一致させる。
 5. OBSプレビューでSF6の対象ウィンドウ、HUD、拡縮・切り抜き・余白・フィルターを確認する。これらの内容はAPI接続だけでは合格にしない。Game Captureが入力一覧に存在すれば開始を拒否する。
 
-依存環境は`uv sync --locked`で復元できる。obs-websocket v5／RPC 1と必要な要求が利用可能なOBSを対象とする。[公式プロトコル](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md)に従い、認証・要求ID・イベントを処理する。接続用の`websocket-client`を直接依存へ追加し、版をロックした。
+依存環境は`uv sync --locked`で復元できる。obs-websocket v5／RPC 1と必要な要求が利用可能なOBSを対象とする。[公式プロトコル](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md)に従い、認証・要求ID・イベントを処理する。
 
 ## 接続確認と録画
 
@@ -27,7 +29,7 @@ uv run --locked python -m sf6_analysis capture live-check --scene "SF6 Analysis"
 録画開始は次のコマンド。標準リプレイを通常速度で再生し、ダメージと入力履歴を表示する操作はユーザーが行う。
 
 ```powershell
-uv run --locked python -m sf6_analysis capture record --scene "SF6 Analysis" --recording-dir "$HOME\Videos\SF6" --seconds 60 --output analysis/obs_record_01 --profile profiles/replay_match_hud_1080p60.json
+uv run --locked python -m sf6_analysis capture record --scene "SF6 Analysis" --recording-dir "$HOME\Videos\SF6" --seconds 60 --output analysis/obs_record_01 --profile profiles/replay_1080p60.json
 ```
 
 `--profile`は録画後のHUD検査用で、実際の画面構成に合わせる。未指定でも動画品質検査と登録は行い、HUDは未確認にする。録画時間は開始イベントと録画中状態を確認してから計測する。1～43,200秒を指定できる。録画開始・保存ファイル確定を端末へ通知する。
@@ -73,10 +75,19 @@ GetStatsが利用可能なら開始前・録画中（約1秒ごと）・停止�
 
 `status=complete`は操作・登録の完了であり、安定録画や認識精度の合格ではない。CLI終了コードはcomplete=0、partial=3、開始前の失敗=1、入力不正=2、Ctrl+C=130。品質failでも処理がcompleteなら0になり得るため、必ずqualityも確認する。
 
-## 検証済み・未検証の範囲
+## 録画済みファイルを確認する場合
 
-全310件の自動テストが成功（今回追加43件）。模擬OBSで認証、イベントと応答の振り分け、既存録画の拒否、外部操作、開始／停止応答タイムアウト、中断、録画時間逆行、停止イベント欠落、既存・範囲外ファイル、統計欠損・リセット・スキップ、秘密情報の非出力を確認した。既知の動画を使って登録・品質検査・プレビュー出力への接続も検証した。模擬通信は実際のOBSとの相互運用の証明ではない。
+必要な項目だけ実行します。各コマンドの出力は別々に保存され、Codexへの依頼や試合の登録は行いません。
 
-[自動テスト記録](../analysis/obs_validation/tests.xml)と[環境確認](../analysis/obs_validation/environment_check.json)を保存した。この環境の標準インストール先ではOBSが見つからず、実機接続・録画は未実施。任意の別フォルダーやポータブル版の有無まで調べた結果ではない。
+```powershell
+$video = "$HOME\Videos\SF6\試合01.mp4"
+.\.venv\Scripts\python.exe -m sf6_analysis inspect $video --full --output analysis/quality01.json
+.\.venv\Scripts\python.exe -m sf6_analysis calibrate $video --profile profiles/replay_1080p60.json --frames 0,180 --output analysis/layout01
+.\.venv\Scripts\python.exe -m sf6_analysis capture register $video --output analysis/recording01
+```
 
-次は実機で接続確認を行い、動きのある60秒録画を3回作成して、プレビュー・全画像品質・スキップ数を確認する。その後、D02で舞・クラシックのP1／P2を含む独立素材と人手ラベルを整備する。録画支援の実装をもってM0／M1／M2の受入を完了にはしない。
+- `inspect` はデコード、画面サイズ、時刻の間隔や破損を確認します。
+- `calibrate` は指定した画像でHUDの想定位置を確認するためのプレビューを作ります。
+- `capture register` は元動画の参照先、品質レポート、先頭画像を保存します。`--session` には [録画メモの例](examples/capture_session.example.json) をコピーして使えます。
+
+OBS制御の自動テストには模擬接続を使います。実際の環境では、録画した映像に両者の入力履歴やダメージ表示が収まり、最後の決着まで再生できることも確認してください。

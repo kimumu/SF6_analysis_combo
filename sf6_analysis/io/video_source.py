@@ -1,12 +1,26 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
-from typing import Iterator
+from typing import Any, Iterator
 
 import av
 
-from ..models import FrameContext
+
+@dataclass(frozen=True)
+class FrameContext:
+    video_frame_index: int
+    pts: int | None
+    time_base: Fraction | None
+    pts_s: Fraction | None
+    timestamp_s: Fraction | None
+    delta_pts_s: Fraction | None
+    segment_id: int
+    boundary_reason: str
+    timing_flags: tuple[str, ...]
+    is_corrupt: bool
+    frame_bgr: Any
 
 
 class VideoInputError(ValueError):
