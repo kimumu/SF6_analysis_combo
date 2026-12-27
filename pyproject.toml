@@ -1,6 +1,6 @@
 [project]
 name = "sf6-analysis-combo"
-version = "0.1.0"
+version = "0.1.1"
 description = "Local Street Fighter 6 replay viewer and recording tools for Codex reviews"
 readme = "README.md"
 requires-python = ">=3.10"

@@ -43,7 +43,7 @@ flowchart TD
 
 Windows PCに [uv](https://docs.astral.sh/uv/getting-started/installation/)（Pythonの実行環境を用意するツール）をインストールします。
 
-1. [最新版のZIPをダウンロード](https://github.com/kimumu/SF6_analysis_combo/archive/refs/heads/main.zip) し、右クリックして **すべて展開** を選びます。
+1. [最新版のZIPをダウンロード](https://github.com/kimumu/SF6_analysis_combo/releases/latest/download/SF6_analysis_combo.zip) し、右クリックして **すべて展開** を選びます。
 2. 展開した中の `Start_SF6_App.cmd` があるフォルダを開きます。
 3. エクスプローラーのアドレスバーに `powershell` と入力して Enter を押し、次の2行を順に実行します。
 
