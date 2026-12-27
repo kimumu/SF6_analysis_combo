@@ -43,7 +43,7 @@ flowchart TD
 
 Windows PCに [uv](https://docs.astral.sh/uv/getting-started/installation/)（Pythonの実行環境を用意するツール）をインストールします。
 
-1. [最新版のZIPをダウンロード](https://github.com/kimumu/SF6_analysis_combo/releases/latest/download/SF6_analysis_combo.zip) し、右クリックして **すべて展開** を選びます。[リリース一覧](https://github.com/kimumu/SF6_analysis_combo/releases) から過去のバージョンも選べます。
+1. [最新版のZIPをダウンロード](https://github.com/kimumu/SF6_analysis_combo/archive/refs/heads/main.zip) し、右クリックして **すべて展開** を選びます。
 2. 展開した中の `Start_SF6_App.cmd` があるフォルダを開きます。
 3. エクスプローラーのアドレスバーに `powershell` と入力して Enter を押し、次の2行を順に実行します。
 
@@ -58,14 +58,14 @@ uv sync --locked
 
 ゲーム内のリプレイを通常速度で再生し、最初のラウンドの開始前から最後の決着までを、**1試合につき1本のMP4またはWebM** に収めます。両者の入力履歴、体力、ゲージ、ダメージ表示、フレームメーターが読めるようにしてください。
 
-- 直近の試合なら「マイリプレイ → 自分」の先頭を表示して `Record_Latest_SF6.cmd` を実行します。[自動録画の準備と操作](docs/latest_replay.md)
+- リプレイの選択と再生はゲーム内で手動で行います。
 - OBSで録画したMKVは「録画の再多重化」でMP4に変換してから使います。[OBSの設定](docs/obs_capture_usage.md)
 
 ### 3. アプリで試合を選ぶ
 
 1. **連続解析・録画フォルダから一括依頼** を開きます。1試合だけでも使えます。
 2. 区分・対象選手・使用キャラを指定します。同キャラ戦では、対象選手をP1かP2に指定できます。
-3. **フォルダを選ぶ** で録画先を指定し、**未解析の動画を確認** を押します。自動録画を使った場合は **自動録画を確認** を押します。
+3. **フォルダを選ぶ** で録画先を指定し、**未解析の動画を確認** を押します。
 4. 解析したい1本にチェックを入れ、**連続解析にセット** → **連続解析の依頼文をコピー** と進みます。
 
 ### 4. Codexに依頼する

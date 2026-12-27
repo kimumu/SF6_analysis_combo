@@ -65,7 +65,7 @@ def make_server(root: Path, output: Path, port=0):
             folder = str(review_batch.GAME_REPLAYS)
         elif data.get("auto_replays") is True:
             if not review_batch.AUTO_REPLAYS.is_dir():
-                raise ValueError("自動録画がありません。先に「Record_Latest_SF6.cmd」を実行してください。")
+                raise ValueError("ビデオ内に Captures/SF6 がありません。録画フォルダを選んでください。")
             folder = str(review_batch.AUTO_REPLAYS)
         result = review_batch.prepare(
             reviews, folder, role=data.get("role"), player=data.get("player"),

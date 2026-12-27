@@ -6,7 +6,7 @@
 
 | 役割 | 実装 | 入出力 |
 | --- | --- | --- |
-| 録画と品質確認 | `sf6_analysis/capture/`、`io/video_source.py` | SF6の直近リプレイ、OBS録画、収録状態のレポート |
+| 録画と品質確認 | `sf6_analysis/capture/`、`io/video_source.py` | 手動で再生したリプレイのOBS録画、収録状態のレポート |
 | 受付と再開 | `review_batch.py`、`review_media.py` | フォルダ直下の録画から受付IDを作り、待機中の1本と作業場所を返す |
 | 映像の確認と記録 | [sf6-replay-review](skills/sf6-replay-review/SKILL.md) | Codexが動画理解で指定された試合を確認し、試合情報とラウンド別の下書きを作る |
 | 検査と保存 | `review_quality.py`、`codex_reviews.py`、`io/export.py` | 下書きを組み立て、形式・体力収支・件数・関連IDを検査し、試合単位でJSONを保存する |
