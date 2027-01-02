@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ja"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; base-uri 'none'; form-action 'none'">
+<title>技振りと間合い</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#182938;background:#f1f4f6;font:14px/1.6 system-ui,"Yu Gothic UI",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#102636;color:white;border-bottom:4px solid #21bca6}.wrap{width:min(1500px,96%);margin:auto;padding:20px 0}h1,h2,p{margin:0}h1{font-size:clamp(23px,2vw,32px);line-height:1.3;letter-spacing:.02em}h2{font-size:17px}.sub{color:#536677;font-size:13px}
+#head{display:flex;gap:25px;align-items:center;justify-content:space-between;flex-wrap:wrap}#match{font-weight:650;color:#a3e4db;margin-top:5px}
+#metrics{display:flex;gap:24px;flex-wrap:wrap}#metrics small{font-size:12px;color:#c0d7e0;display:block}#metrics b{font-size:24px;line-height:1.25}
+input,button,select,.pick{font:inherit;border:1px solid #becdd3;border-radius:6px;color:inherit;background:white;padding:6px 11px;cursor:pointer}button:hover,.pick:hover,button.on{background:#006c60;color:white;border-color:#006c60}input[type=search]{width:15em;cursor:text}button:focus-visible,select:focus-visible,input:focus-visible,tr:focus-visible{outline:3px solid #398fd1}
+.flex{display:flex;gap:7px;align-items:center;flex-wrap:wrap}#quick{margin:14px 0 9px}.filters{margin-bottom:14px}#issues{border-left:4px solid #bd6f10;background:#fff5df;padding:8px 14px;color:#74400b;font-size:13px}
+#stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(305px,30%);gap:16px;align-items:start}.card{border:1px solid #dbe2e6;border-radius:10px;background:white;overflow:hidden}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;padding:12px 15px;border-bottom:1px solid #dfe6e8}#numbers{font-size:12px;color:#435f6f}
+.scroll{max-height:63vh;overflow:auto}table{border-collapse:separate;border-spacing:0;width:100%;white-space:nowrap;text-align:left}th,td{padding:10px 11px;border-bottom:1px solid #edf0f1;font-size:13px}th{position:sticky;top:0;background:#edf3f6;font-size:12px;color:#365065}tbody tr{cursor:pointer}tbody tr:hover{background:#f3faf9}tbody tr.chosen{background:#dff4ef;box-shadow:inset 4px 0 #007568}td:nth-child(3){font-weight:600}td:first-child{color:#526a79}td.p1{color:#a23152;font-weight:700}td.p2{color:#335ba1;font-weight:700}.tag{padding:2px 7px;border-radius:5px;font-size:12px;background:#edf1f6;color:#345574;font-weight:650}.hot{color:#a03912;background:#ffeadf}.ok{color:#126858;background:#daf5ec}
+aside{padding:16px}aside h2{margin:4px 0 10px}#detail{overflow-wrap:anywhere}#detail p{margin:8px 0}.stat{background:#edf6f6;padding:9px 12px;border-radius:6px;margin:10px 0;font-size:14px}.stat strong{display:block;font-size:19px}#prev{font-size:13px;text-align:left}#media{margin-top:15px;border-top:1px solid #e1e8eb;padding-top:14px}#media button,.pick{font-size:12px}video{width:100%;display:block;margin:10px 0;border-radius:6px}video[hidden],[hidden]{display:none!important}#vstate{padding-top:6px}.hint{margin-top:14px;line-height:1.8}details{margin:15px 0;padding:14px 16px}summary{cursor:pointer;font-weight:650}details p{margin:9px 0}
+@media(max-width:960px){#stage{grid-template-columns:1fr}.scroll{max-height:47vh}#metrics{gap:16px}#head{gap:13px}.wrap{padding:14px 0}td,th{padding:8px}aside{padding:14px}.filters>*{max-width:100%}}
+#issues{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#issues button{font-size:13px;padding:3px 9px;border-color:#d9ad70}
+#detail .jump{display:block;text-align:left;font-size:13px;width:100%;margin:5px 0;padding:6px 9px}
+#detail .jump:not(:hover){color:#00675a;background:#f7fcfb;border-color:#b7d8d2}
+#detail h2{font-size:18px}#detail .tag{margin-left:6px}#position{font-weight:600;color:#00675a}
+#distribution{margin:0 0 14px;padding:9px 14px}#distribution summary{color:#125c59}
+#distribution .scroll{max-height:36vh;margin-top:10px}#distribution td{padding:6px 10px}#distribution td:last-child{white-space:normal}
+#distribution tr{cursor:default}#distribution button{padding:2px 9px;margin:2px 5px 2px 0;font-size:13px}
+#distribution .side{width:95px}#distribution .freq{width:72px}
+#specific{font-size:13px;background:#e0f5ee;border-color:#9acdc1;color:#185c53}
+#specific:hover{color:#fff;background:#006c60}tr.chosen{scroll-margin-top:42px}
+@media(max-width:620px){#metrics{column-gap:12px;row-gap:7px}#metrics b{font-size:19px}#quick button,.filters>*{font-size:13px;padding:5px 8px}.bar{padding:10px}#issues{padding:8px}.wrap{width:94%}}
+</style>
+<header><div class="wrap" id="head"><div><h1>技振りと間合い</h1><div id="match"></div></div><div id="metrics"></div></div></header>
+<main class="wrap">
+<div id="issues" role="status" hidden></div>
+<div class="flex" id="quick"></div>
+<div class="flex filters"><select id="actor" aria-label="攻撃側"></select><select id="phase" aria-label="局面"></select><select id="band" aria-label="始動距離帯"></select><select id="result" aria-label="結果"></select><input type="search" id="search" aria-label="技名または直前の技" placeholder="技名・直前の技を検索"><button id="clear">条件を解除</button></div>
+<details id="distribution" class="card"><summary>始動距離ごとに技と結果を比べる</summary>
+<p class="sub">絞り込み中の発動を集計しています。結果のボタンで該当する場面を開けます。</p>
+<div class="scroll"><table><thead><tr><th class="side">側</th><th>始動</th><th>技</th><th class="freq">発動</th><th>結果</th></tr></thead><tbody id="groups"></tbody></table></div></details>
+<div id="stage">
+<section class="card"><div class="bar"><h2 id="count" aria-live="polite"></h2><span id="numbers"></span></div>
+<div class="scroll" id="scroll"><table><thead><tr><th>秒</th><th>側</th><th>技</th><th>結果</th><th>始動</th><th>接触・持続</th><th>関係・局面</th></tr></thead><tbody id="body"></tbody></table><p id="empty" hidden style="padding:20px">該当する記録がありません。</p></div></section>
+<aside class="card"><div id="detail"></div><section id="media">
+<div class="flex"><button id="pick">原本の動画を開く</button><input type="file" id="file" accept="video/*" hidden><button id="seek" hidden>始動の0.5秒前へ</button></div>
+<p id="position" class="sub"></p>
+<p class="sub" id="vstate" role="status">原本を選ぶと、選択した技の0.5秒前に移動します。照合も再生もこの端末内で行います。</p>
+<video id="video" controls playsinline hidden></video></section></aside>
+</div>
+<p class="sub hint">間合いは両者の腰の水平距離を床の小目盛りで換算した概算値。帯のみの行は数値未計測です。空中での密着には水平位置の重なりを含みます。打ち返しの待ちFはガード硬直が解けてから数えます。</p>
+<details class="card"><summary>記録範囲・距離の基準・再確認箇所</summary><div id="notes"></div></details>
+</main>
+<script type="application/json" id="data">__MOVE_DATA__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), d=JSON.parse($("data").textContent), all=d.moves, index=new Map(all.map(m=>[m.id,m]));
+const el=(tag,t,c)=>{const e=document.createElement(tag);e.textContent=t;if(c)e.className=c;return e};
+const add=(to,tag,t,c)=>{const e=el(tag,t,c);to.append(e);return e};
+const has=(m,r)=>m.result===r, gap=(m,k)=>m["g"+k]?m["g"+k].band+(m["v"+k]===null?"":" "+m["v"+k].toFixed(1)):"—";
+const name=m=>d.names[m.actor]||m.actor, who=m=>m.actor+" "+name(m), stamp=m=>m.start_s.toFixed(2), ret=m=>m.link==="打ち返し";
+const span=d.checks[0].start_s.toFixed(2)+"〜"+d.checks.at(-1).end_s.toFixed(2)+"秒";
+$("match").textContent="R"+d.round+"  /  "+d.scope+"　 P1 "+d.names.P1+"　vs　P2 "+d.names.P2+"　"+span;
+document.title=$("match").textContent+" ｜ 技振りと間合い";
+for(const [label,n] of [["発動",all.length],["空振り",all.filter(m=>has(m,"空振り")).length],["ガード",all.filter(m=>has(m,"ガード")).length],["発生前潰れ",all.filter(m=>has(m,"発生前潰れ")).length],["打ち返し",all.filter(ret).length],["始動距離を計測",all.filter(m=>m.v0!==null).length+"/"+all.length]]){
+ const e=add($("metrics"),"div","");add(e,"small",label);add(e,"b",n)}
+if(d.issues.length||d.pending.length){
+ $("issues").hidden=false;
+ add($("issues"),"strong","要確認　"+d.issues.join("　"));
+ for(const p of d.pending){
+  const b=add($("issues"),"button",p.actor+" "+(d.names[p.actor]||"")+" "+p.s+"秒の保留を見る");
+  b.onclick=()=>showPending(p)
+ }
+}
+const note=t=>add($("notes"),"p",t);
+note((d.video||"原本")+"　"+span+"（終了時刻を含まず）　確認区間 "+d.checks.length+"件。参照したダメージIDは重複を除いて"+d.damage_count+"件。");
+for(const side of ["P1","P2"]){
+ const a=all.filter(m=>m.actor===side);
+ note(side+" "+d.names[side]+"　発動 "+a.length+"件　"+["空振り","ガード","発生前潰れ"].map(r=>r+" "+a.filter(m=>has(m,r)).length+"件").join("　")+"　打ち返し "+a.filter(ret).length+"件　始動距離を計測 "+a.filter(m=>m.v0!==null).length+"件")
+}
+note(d.basis);note("技名の候補・保留 "+all.filter(m=>m.name_status).length+"件。ダメージIDなしは、この技に既存のダメージ記録を直接ひも付けていないことを表します。");
+for(const p of d.pending)note(p.actor+" "+p.s+"秒　"+p.reason);
+if(d.red){const r=d.red;note("赤表示 "+r.total+"候補。対象の打撃・投げ・インパクト "+r.eligible+"件のうち "+r.hit+"件に区間内の候補あり。発生前潰れ、弾などは対象外。技の正解率は未評価です。");
+note("候補なし　"+(r.missed.join("、")||"なし"));note("発動と対応しない候補　"+(r.unmatched.join("、")||"なし"));if(r.multiple.length)note("重複候補　"+r.multiple.join("、"))}
+const buttons=[["すべて",m=>true],["ダメージIDなし",m=>!m.damage_ids?.length],["地上戦の打撃",m=>m.phase==="地上戦"&&m.kind==="地上打撃"],["空振り",m=>has(m,"空振り")],["密着・近の地上択",m=>["密着","近"].includes(m.g0.band)&&["地上打撃","投げ"].includes(m.kind)&&m.phase!=="コンボ"&&!m.motion.includes("空中")],["打ち返し",ret],["相手の空振り後",m=>m.link==="相手空振り後"],["発生前潰れ",m=>has(m,"発生前潰れ")]];
+buttons.push(["技名の候補・保留",m=>!!m.name_status]);
+let active=0, selected=null, rows=[], videoURL=null, exactMove=null;
+const specific=el("button","");
+specific.id="specific";specific.hidden=true;$("clear").before(specific);
+specific.onclick=()=>{exactMove=null;render()};
+const bands=["密着","近","中","遠","不明"];
+const opts=(id,label,vals)=>{const sel=$(id);sel.add(new Option(label,""));for(const v of vals)sel.add(new Option(id==="actor"?v+" "+d.names[v]:v,v));sel.onchange=render};
+opts("actor","両者",["P1","P2"]);opts("phase","全局面",new Set(all.map(m=>m.phase)));opts("band","始動距離",bands);opts("result","全結果",new Set(all.map(m=>m.result)));
+function jump(){
+ const v=$("video");
+ if(videoURL)v.pause();
+ const t=selected?Math.max(0,selected.start_s-.5):null;
+ $("position").textContent=t===null?"":"再生開始位置　"+t.toFixed(2)+" 秒";
+ if(t!==null&&videoURL&&v.readyState>=1)v.currentTime=t;
+}
+function showPending(p){
+ choose(null);selected={start_s:p.s};
+ const box=$("detail");box.replaceChildren();
+ add(box,"p",p.actor+" "+(d.names[p.actor]||"")+"　"+p.s+" 秒","sub");
+ add(box,"h2","発動保留");
+ add(box,"p",p.reason);add(box,"p","この入力は発動件数に含めていません。","sub");
+ $("seek").disabled=false;jump()
+}
+function relationButton(box,m,previous){
+ const b=add(box,"button",(previous?"← ":"→ ")+stamp(m)+"秒 "+name(m)+" "+m.move+"・"+m.result+(previous?"":"（"+m.link+"）"),"jump");
+ if(previous)b.id="prev";
+ b.onclick=()=>{
+  if(!rows.includes(m))reset(m);
+  else choose(m);
+  const tr=$("body").querySelector(".chosen");
+  if(tr){tr.focus({preventScroll:true});tr.scrollIntoView({block:"nearest"})}
+ }
+}
+function choose(m){
+ selected=m; const box=$("detail");box.replaceChildren();$("seek").disabled=!m;
+ for(const tr of $("body").children)tr.classList.toggle("chosen",!!m&&tr.dataset.id===m.id);
+ if(!m){add(box,"p","条件を変更して技を選んでください。","sub");jump();return}
+ add(box,"p",m.id+"　"+stamp(m)+" 秒　"+who(m),"sub");
+ add(box,"h2",m.move+"　"+m.result+(m.mixed?"（複合）":""));
+ const a=add(box,"div","","stat");add(a,"small","始動　→　接触・持続");add(a,"strong",gap(m,0)+"　→　"+gap(m,1));
+ add(box,"p",m.phase+" ・ "+m.kind+" ・ "+m.zone+"（"+d.player+"視点）","sub");
+ add(box,"p","攻撃側 "+m.motion[0]+" ／ 相手 "+m.motion[1]);
+ if(m.link){add(box,"p",m.link+(ret(m)?"　待ち "+(m.delay_f==null?"不明":m.delay_f+"F"):""));const p=index.get(m.prev_id);
+ if(p)relationButton(box,p,true)}
+ for(const next of all.filter(n=>n.prev_id===m.id))relationButton(box,next,false);
+ add(box,"p",m.evidence);if(m.read)add(box,"p",m.read+"　"+m.why,"sub");
+ add(box,"p",m.damage_ids?.length?"ダメージID　"+m.damage_ids.join(" ・ "):"ダメージIDなし","sub");jump()
+}
+function groupRows(){
+ const groups=new Map();
+ for(const m of rows){
+  const key=JSON.stringify([m.actor,m.g0.band,m.move]);
+  if(!groups.has(key))groups.set(key,{m,count:0,results:new Map()});
+  const group=groups.get(key);
+  group.count++;
+  group.results.set(m.result,(group.results.get(m.result)||0)+1);
+ }
+ $("groups").replaceChildren();
+ const sorted=[...groups.values()].sort(({m:a},{m:b})=>a.actor.localeCompare(b.actor)||bands.indexOf(a.g0.band)-bands.indexOf(b.g0.band)||a.move.localeCompare(b.move,"ja"));
+ for(const {m,count,results} of sorted){
+  const tr=add($("groups"),"tr","");
+  add(tr,"td",who(m),m.actor.toLowerCase());add(tr,"td",m.g0.band);add(tr,"td",m.move);add(tr,"td",count);
+  const cell=add(tr,"td","");
+  for(const [result,n] of results){
+   const b=add(cell,"button",result+" "+n+"件");
+   b.onclick=()=>{
+    $("actor").value=m.actor;$("band").value=m.g0.band;$("result").value=result;
+    exactMove=m.move;$("distribution").open=false;render();$("count").scrollIntoView({block:"nearest"})
+   }
+  }
+ }
+ if(!sorted.length)add(add($("groups"),"tr",""),"td","該当する記録がありません。").colSpan=5;
+}
+function render(preferred){
+ const q=$("search").value.trim().toLowerCase();
+ rows=all.filter(m=>(!exactMove||m.move===exactMove)&&buttons[active][1](m)&&["actor","phase","band","result"].every(k=>!$(k).value||$(k).value===(k==="band"?m.g0.band:m[k]))&&[m.move,index.get(m.prev_id)?.move,m.read,m.id].join(" ").toLowerCase().includes(q));
+ specific.hidden=!exactMove;specific.textContent=exactMove?"技名一致　"+exactMove+" ×":"";
+ groupRows();
+ [...$("quick").children].forEach((e,i)=>{e.classList.toggle("on",i===active);e.setAttribute("aria-pressed",String(i===active))});
+ $("body").replaceChildren();$("scroll").scrollTop=0;$("empty").hidden=!!rows.length;
+ $("count").textContent=rows.length+" / "+all.length+" 件";
+ const counts=new Map();for(const m of rows)counts.set(m.result,(counts.get(m.result)||0)+1);
+ $("numbers").textContent=[...counts].map(([k,v])=>k+" "+v).join("　");
+ for(const m of rows){
+ const tr=add($("body"),"tr","");tr.dataset.id=m.id;tr.tabIndex=0;tr.onclick=()=>choose(m);tr.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();choose(m)}};
+ add(tr,"td",stamp(m));add(tr,"td",who(m),m.actor.toLowerCase());add(tr,"td",m.move);
+ add(add(tr,"td",""),"span",m.result+(m.mixed?"*":""),"tag "+(["空振り","発生前潰れ"].includes(m.result)?"hot":m.result==="ヒット"?"ok":""));
+ add(tr,"td",gap(m,0));add(tr,"td",gap(m,1));add(tr,"td",m.link||m.read||m.phase)}
+ choose(rows.includes(preferred)?preferred:rows[0]||null)
+}
+function reset(preferred){active=0;exactMove=null;for(const k of ["search","actor","phase","band","result"])$(k).value="";render(preferred)}
+buttons.forEach(([text],i)=>{add($("quick"),"button",text).onclick=()=>{active=i;render()}});
+$("search").oninput=render;$("clear").onclick=reset;
+$("pick").onclick=()=>$("file").click();$("seek").onclick=jump;
+$("video").onseeked=()=>{if(videoURL&&selected)$("position").textContent="動画位置　"+$("video").currentTime.toFixed(2)+" 秒"};
+$("video").onerror=()=>{if(videoURL)$("vstate").textContent="照合済みの動画を再生できません。別のプレーヤーで表の時刻を確認してください。"};
+$("file").onchange=async()=>{
+ const f=$("file").files[0];if(!f)return;const v=$("video");v.pause();v.hidden=true;$("seek").hidden=true;
+ if(videoURL)URL.revokeObjectURL(videoURL);videoURL=null;v.removeAttribute("src");v.load();
+ $("pick").disabled=true;$("vstate").textContent="元動画と照合しています…";
+ try{
+ if(!window.crypto?.subtle||f.size>600*1024*1024)throw Error("この環境では原本を照合できません。動画プレーヤーで表の時刻を確認してください。");
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await f.arrayBuffer()))).map(x=>x.toString(16).padStart(2,"0")).join("");
+ if(hash!==d.sha)throw Error("別の動画です。記録に使った原本を選んでください。");
+ videoURL=URL.createObjectURL(f);v.onloadedmetadata=jump;v.src=videoURL;v.hidden=false;$("seek").hidden=false;$("vstate").textContent="原本を確認しました。行を選ぶと始動の0.5秒前で止まります。";
+ }catch(e){$("vstate").textContent=e.message}finally{$("pick").disabled=false;$("file").value=""}
+};
+render();
+</script></html>

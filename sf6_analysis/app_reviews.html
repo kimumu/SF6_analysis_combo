@@ -119,6 +119,7 @@
   <div id="cbViews" hidden>
     <nav class="cb-nav" aria-label="振り返りの種類">
       <button id="cbEvents">場面解説</button>
+      <button id="cbMoves">技振り・間合い</button>
       <button id="cbRates">成功率・被弾率</button>
       <button id="cbDamage">与ダメージ</button>
       <button id="cbTaken">被ダメージ</button>
@@ -134,7 +135,7 @@
         <div id="cbTotals" aria-live="polite"></div>
         <div id="cbPlot"></div>
       </div>
-      <p id="cbCoverage"></p>
+      <div id="cbCoverage"></div>
       <details hidden id="spGuide">
         <summary>舞Wikiと照合する　締め別の候補を中央・端で確認</summary>
         <div class="sp-guide-grid">
@@ -201,7 +202,7 @@
   </details>
 </section>
 <footer>
-  <span>解析JSONは analysis/app_runs/codex_reviews に保存されます。</span>
+  <span>試合JSONと技振りは別ファイルです。技振りの保存先は解析の依頼文で確認できます。</span>
   <button id="quit">アプリを終了</button>
 </footer>
 </main>

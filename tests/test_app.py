@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture
 def server(tmp_path):
-    with make_server(ROOT, tmp_path / "app") as server:
+    with make_server(ROOT, tmp_path / "app", move_logs=tmp_path / "move_logs") as server:
         thread = threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True)
         thread.start()
         try:
@@ -131,6 +131,33 @@ def test_codex_review_import_and_media(server, tmp_path, monkeypatch):
     assert request(server, "GET", "/api/reviews?token=" + token)[0] == 403
 
 
+def test_moves_remain_local_and_separate_from_match_export(server, tmp_path):
+    headers = auth(server)
+    key = "1" * 64
+    doc = dict(schema="sf6.codex.v1", title="対空", role="プロ", character="舞", player="P2",
+               opponent="豪鬼", summary="テスト", video_name="example.mp4", video_sha256=key, duration_s=2,
+               events=[dict(round=1, category="対空", rating="注目", title="前飛び", start_s=0, end_s=1,
+                            observation="ガード", advice="上を見る")])
+    assert request(server, "POST", "/api/reviews", json.dumps(doc).encode(), headers)[0] == 200
+    directory = tmp_path / "move_logs" / key
+    directory.mkdir(parents=True)
+    log = dict(schema="sf6.moves.trial1", video_sha256=key, player="P2", round=1, scope="抜粋",
+               basis="同じコマの床", checks=[dict(start_s=0, end_s=1, P1=None, P2=0)],
+               pending=[dict(s=.4, actor="P1", reason="入力のみ")], moves=[])
+    path = directory / "moves-r1.json"
+    path.write_text(json.dumps(log), encoding="utf-8")
+    item = "/api/reviews/item?id=" + key
+    assert request(server, "GET", item)[0] == 403
+    assert json.loads(request(server, "GET", "/api/reviews", headers=headers)[1])["items"][0]["has_moves"]
+    data = json.loads(request(server, "GET", item, headers=headers)[1])
+    assert data["review"] == doc
+    assert data["move_logs"]["rounds"][0]["pending"] == log["pending"]
+    assert "move_logs" not in json.loads(request(server, "GET", item + "&summary=1", headers=headers)[1])
+    path.write_bytes(b"{")
+    data = json.loads(request(server, "GET", item, headers=headers)[1])
+    assert data["review"] == doc and data["move_logs"]["errors"]
+
+
 def test_review_page_and_assets(server):
     status, page = request(server, "GET", "/")
     assert status == 200
@@ -138,7 +165,8 @@ def test_review_page_and_assets(server):
     assert "Codex解析" in html and 'id="rvBatchOpen"' in html and 'id="quit"' in html
     assert "フレーム解析" not in html and "frameMode" not in html and "framePanel" not in html
     assert "__TOKEN__" not in html
-    for name in ("app_ui.js", "app_reviews.js", "app_reviews.css", "app_combat.js", "app_compare.js", "app_setplay.js"):
+    for name in ("app_ui.js", "app_reviews.js", "app_reviews.css", "app_combat.js", "app_compare.js",
+                 "app_setplay.js", "app_moves.js"):
         status, asset = request(server, "GET", "/" + name)
         assert status == 200
         assert b"frameMode" not in asset and b"/api/status" not in asset

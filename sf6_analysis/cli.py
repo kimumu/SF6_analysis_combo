@@ -13,6 +13,9 @@ def build_parser() -> argparse.ArgumentParser:
     app = commands.add_parser("app", help="Open the local Codex replay viewer")
     app.add_argument("--port", type=int, default=0)
     app.add_argument("--no-browser", action="store_true")
+    app.add_argument("--project-root", type=Path, help="既存の analysis/app_runs と videos があるアプリのルート")
+    app.add_argument("--move-logs", type=Path, help="技振りの保存先（標準はプロジェクト直下の move_logs）")
+    app.add_argument("--open-moves", action="store_true", help="技振りの記録がある試合を優先して開く")
     inspect = commands.add_parser("inspect", help="Read metadata, or inspect decoded recording quality with --full")
     inspect.add_argument("video", type=Path)
     inspect.add_argument("--stream-index", type=int, default=0, help="Absolute container stream index")
@@ -62,8 +65,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "app":
             from .app import serve
-            root = Path(__file__).resolve().parents[1]
-            serve(root, root / "analysis/app_runs", args.port, not args.no_browser)
+            from .locations import locations
+            root, moves = locations(project_root=args.project_root, move_logs=args.move_logs)
+            serve(root, root / "analysis/app_runs", args.port, not args.no_browser,
+                  move_logs=moves, open_moves=args.open_moves)
             return 0
         if args.command == "capture":
             from .profiles import load_profile

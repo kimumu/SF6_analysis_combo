@@ -12,10 +12,11 @@ import webbrowser
 
 from . import review_batch
 from .codex_reviews import MAX_BYTES, ReviewLibrary, decode_review
+from .move_logs import load_rounds, has_logs
 
 ASSETS = {
     "/app_ui.js", "/app_reviews.js", "/app_combat.js", "/app_setplay.js",
-    "/app_compare.js", "/app_reviews.css",
+    "/app_compare.js", "/app_moves.js", "/app_reviews.css",
 }
 
 
@@ -40,8 +41,9 @@ def media_range(header: str | None, size: int) -> tuple[int, int]:
     return start, end
 
 
-def make_server(root: Path, output: Path, port=0):
+def make_server(root: Path, output: Path, port=0, *, move_logs=None):
     root = root.resolve()
+    move_logs = (move_logs or root / "move_logs").resolve()
     reviews = ReviewLibrary(output.resolve(), [root / "videos", review_batch.DEFAULT, review_batch.AUTO_REPLAYS])
     folder_lock = threading.Lock()
     token = secrets.token_urlsafe(32)
@@ -56,7 +58,7 @@ def make_server(root: Path, output: Path, port=0):
                 key = review_batch.queue(reviews, key, data["numbers"])
             elif "retry" in data:
                 review_batch.hold(reviews, key, data["retry"], "")
-            return review_batch.progress(reviews, key)
+            return review_batch.progress(reviews, key, move_logs=move_logs)
 
         folder = data.get("folder") or str(review_batch.DEFAULT)
         if data.get("game_replays") is True:
@@ -73,7 +75,7 @@ def make_server(root: Path, output: Path, port=0):
             recorded_on=data.get("recorded_on"),
         )
         if result["batch"]:
-            result["prompt"] = review_batch.request_text(root, result["batch"])
+            result["prompt"] = review_batch.request_text(review_batch.ROOT, result["batch"], move_logs)
         return result
 
     class Handler(BaseHTTPRequestHandler):
@@ -207,11 +209,20 @@ def make_server(root: Path, output: Path, port=0):
                     mime = "text/css" if parsed.path.endswith(".css") else "text/javascript"
                     self.send(Path(__file__).with_name(parsed.path[1:]).read_bytes(), mime + "; charset=utf-8")
                 elif parsed.path == "/api/reviews":
-                    self.send(reviews.catalog())
+                    catalog = reviews.catalog()
+                    for item in catalog["items"]:
+                        if has_logs(move_logs, item["video_sha256"]):
+                            item["has_moves"] = True
+                    self.send(catalog)
                 elif parsed.path == "/api/reviews/item":
                     doc = reviews.read(parse_qs(parsed.query).get("id", [""])[0])
-                    self.send({"review": doc, "available": parse_qs(parsed.query).get("summary") != ["1"]
-                               and reviews.video(doc) is not None})
+                    summary = parse_qs(parsed.query).get("summary") == ["1"]
+                    result = {"review": doc, "available": not summary and reviews.video(doc) is not None}
+                    if not summary:
+                        records = load_rounds(move_logs, doc)
+                        if records["rounds"] or records["errors"]:
+                            result["move_logs"] = records
+                    self.send(result)
                 elif parsed.path == "/api/video":
                     self.media()
                 else:
@@ -253,9 +264,11 @@ def make_server(root: Path, output: Path, port=0):
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)
 
 
-def serve(root: Path, output: Path, port=0, open_browser=True):
-    server = make_server(root, output, port)
+def serve(root: Path, output: Path, port=0, open_browser=True, *, move_logs=None, open_moves=False):
+    server = make_server(root, output, port, move_logs=move_logs)
     address = f"http://127.0.0.1:{server.server_port}/"
+    if open_moves:
+        address += "#view=moves"
     print(f"SF6解析アプリ: {address}\n終了するときは画面の「アプリを終了」を押してください。", flush=True)
     if open_browser:
         webbrowser.open(address)

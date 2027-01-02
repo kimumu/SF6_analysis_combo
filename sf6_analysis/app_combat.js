@@ -1,4 +1,5 @@
 import {maiMove, setplayRows, setplayFields, dashboard, explain, bands, verdicts} from './app_setplay.js';
+import {moveRows, moveFields, moveDashboard, moveDetail, moveInfo, moveHeading, moveCsv, inFocus, focusOptions} from './app_moves.js';
 
 // The combat log is independent of the editorial clips. A combo may span several clips.
 const $ = id => document.getElementById(id);
@@ -48,6 +49,7 @@ export function filterLog(rows, picks, search = '') {
   return rows.filter(row => {
     if (!Object.entries(picks).every(([key,value]) => {
       if (!value) return true;
+      if (key==='focus') return inFocus(row,value);
       if (key==='zone') return inZone(row,value);
       if (key==='trial') return matchesTrial(row,value);
       return field(row,key) === value;
@@ -55,7 +57,9 @@ export function filterLog(rows, picks, search = '') {
     const text = [row.zone,row.trial,row.outcome,row.impact_effect,row.note,row.phase,row.starter,row.kind,row.hit,names[row.hit],row.punished,...(row.moves || []),
       row.action,row.move,row.cause,row.finish,row.condition,row.stunStatus,row.attack,row.defense,row.knockdown,row.result,row.attack_timing,row.defense_timing,
       row.frames,row.finisher,row.scenario,row.entry,row.choice,row.route,row.execution,row.assessment,row.reason,row.alternative,row.recovery,
-      ...(row.related || []).flatMap(d => d.moves)].join(' ').normalize('NFKC').toLowerCase();
+      ...(row.related || []).flatMap(d => d.moves),
+      ...(row.fighter ? [row.fighter,row.band,row.relation,row.previous?.move,row.read,row.why,row.id,...(row.motion||[])] : [])
+    ].join(' ').normalize('NFKC').toLowerCase();
     return terms.every(t => text.includes(t) || (row.setplay &&
       row.finisher.toLowerCase().includes(maiMove(t))));
   });
@@ -94,8 +98,8 @@ const amount = t => fmt(t.sum) + (t.missing ? '※' : '');
 const driveTypes = ['ドライブラッシュ','キャンセルドライブラッシュ','OD技','パリィ','インパクト'];
 const driveFields = {round:'ラウンド',action:'用途',move:'技・状況',beforeBand:'使用前',afterBand:'使用後'};
 const burnFields = {round:'ラウンド',cause:'原因',stunStatus:'スタン',finish:'終了理由'};
-const tabs = {events:'cbEvents',damage:'cbDamage',taken:'cbTaken',wakeups:'cbWake',setplays:'cbSetplay',defense:'cbDefense',drive:'cbDrive',burnouts:'cbBurn',rates:'cbRates'};
-const titles = {damage:'与ダメージ',taken:'被ダメージ',wakeups:'起き攻め',setplays:'セットプレイ選択',defense:'被起き攻め',drive:'ドライブゲージ',burnouts:'バーンアウト',rates:'成功率・被弾率'};
+const tabs = {events:'cbEvents',moves:'cbMoves',damage:'cbDamage',taken:'cbTaken',wakeups:'cbWake',setplays:'cbSetplay',defense:'cbDefense',drive:'cbDrive',burnouts:'cbBurn',rates:'cbRates'};
+const titles = {moves:'技振り',damage:'与ダメージ',taken:'被ダメージ',wakeups:'起き攻め',setplays:'セットプレイ選択',defense:'被起き攻め',drive:'ドライブゲージ',burnouts:'バーンアウト',rates:'成功率・被弾率'};
 const isDamage = v => v==='damage' || v==='taken';
 const isWake = v => v==='wakeups' || v==='defense';
 const band = n => n==null?'不明':n===0?'0本':n<1?'0本超〜1本未満':n<3?'1〜3本未満':'3本以上';
@@ -164,6 +168,7 @@ export function driveGroups(items) {
 }
 
 export function combatCsvRows(doc, view, rows) {
+  if (view==='moves') return moveCsv(doc,rows);
   const common = ['動画','区分','選手','対象','相手','R','開始秒','終了秒'];
   let fields, values;
   if (view==='rates') {
@@ -198,6 +203,17 @@ export function combatCsvRows(doc, view, rows) {
 export function createCombat({element:el, update, jump, clock:stamp}) {
   const panel = $('cbPanel'), plot = $('cbPlot'), controls = $('cbControls'), totals = $('cbTotals');
   let log, doc, rows, view = 'events', metric = 'hp_loss', groupBy = 'starter', picks = {};
+  let records;
+  const moveSet = () => rows.filter(r=>!!r.pending===(picks.focus==='発動保留'));
+  function focus(value, preferred) {
+    if(preferred || (picks.focus==='発動保留') !== (value==='発動保留')) {
+      picks={};
+      $('rvSearch').value='';
+    }
+    picks.focus=value;
+    options();
+    update(false,preferred);
+  }
   const button = (title, action, cls = '') => {
     const b = el('button', title, cls);
     b.type = 'button';
@@ -217,7 +233,7 @@ export function createCombat({element:el, update, jump, clock:stamp}) {
   }
   function options() {
     controls.replaceChildren();
-    const fields = {zone:'画面位置',...(view==='setplays'?setplayFields:isDamage(view) ? dmgFields : isWake(view) ? wakeFields :
+    const fields = {zone:'画面位置',...(view==='moves'?moveFields:view==='setplays'?setplayFields:isDamage(view) ? dmgFields : isWake(view) ? wakeFields :
       view==='rates' ? {round:'ラウンド',trial:'分類',outcome:'結果'} : view==='drive'?driveFields:burnFields)};
     if (view==='taken' && log.burnouts) fields.condition='被弾時';
     const base = {zone:['中央','画面端','自分が端','相手が端','不明'],hit:['NH','CH','PC'],starter:starterOptions,action:driveTypes,attack:attackOptions,
@@ -230,8 +246,15 @@ export function createCombat({element:el, update, jump, clock:stamp}) {
       },false);
       selector('グラフの分類',Object.entries(fields),groupBy,value=>{groupBy=value; update();},false);
     }
+    const source=view==='moves'?moveSet():rows;
     for (const [key, title] of Object.entries(fields)) {
-      const values = unique([...(base[key] || []),...rows.map(row=>field(row,key))]);
+      if(view==='moves' && key==='focus') {
+        const choices=focusOptions.filter(v=>v!=='発動保留'||rows.some(r=>r.pending));
+        selector(title,[['','全発動'],...choices.map(v=>[v,v])],picks.focus,v=>focus(v),false);
+        continue;
+      }
+      if(view==='moves' && picks.focus==='発動保留' && !['round','fighter'].includes(key)) continue;
+      const values = unique([...(base[key] || []),...source.map(row=>field(row,key))]);
       selector(title,values.map(v=>[v,label(key,v)]),picks[key],value=>{picks[key]=value; update();});
     }
     controls.append(button('絞り込み解除',()=>{picks={};$('rvSearch').value='';options();update();},'cb-clear'));
@@ -247,11 +270,12 @@ export function createCombat({element:el, update, jump, clock:stamp}) {
     panel.hidden = ordinary;
     $('rvSceneFilters').hidden = $('rvCompareLabel').hidden = !ordinary;
     $('rvHeading').textContent = ordinary ? '場面一覧' : titles[view]+'明細';
-    $('rvHint').textContent = ordinary ? '注目場面の抜粋です。件数は試合全体の成功率を表しません。' :
+    $('rvHint').textContent = view==='moves' ? '原本の始動0.5秒前に移動します。始動と接触・持続の距離は床の小目盛りで表示します。' :
+      ordinary ? '注目場面の抜粋です。件数は試合全体の成功率を表しません。' :
       '行を選ぶと元動画と内訳が開きます。上のグラフは絞り込んだ行の集計です。';
     $('rvCsv').textContent = ordinary ? '場面CSV保存' : '明細CSV保存';
     $('rvSearch').value = '';
-    rows=ordinary ? doc.events : viewRows(log,view);
+    rows=ordinary ? doc.events : view==='moves' ? moveRows(doc,records) : viewRows(log,view);
     if(!ordinary) options();
   }
   for (const [key, id] of Object.entries(tabs)) $(id).onclick = () => {
@@ -413,6 +437,11 @@ export function createCombat({element:el, update, jump, clock:stamp}) {
     plot.replaceChildren(...stats.map(s=>el('p',s.title+'　'+s.help)));
   }
   function render(query) {
+    if(view==='moves') {
+      const items=filterLog(moveSet(),picks,query);
+      moveDashboard(items,records,{el,button,narrow,plot,totals,coverage:$('cbCoverage'),picks,focus,doc});
+      return items;
+    }
     const items=filterLog(rows,picks,query);
     const unrecorded=view==='setplays' ? !log.setplay_coverage||log.setplay_coverage==='未記録' :
       (view==='drive'||view==='burnouts') && !log[view];
@@ -433,6 +462,7 @@ export function createCombat({element:el, update, jump, clock:stamp}) {
     return items;
   }
   function heading(e) {
+    if(view==='moves') return moveHeading(e);
     if(view==='setplays') return e.choice+'　／　'+e.assessment;
     if(view==='rates') return e.outcome+(e.impact_effect?' → '+e.impact_effect:'')+'　'+e.move;
     if(view==='drive') return e.action+'　'+e.move+(e.outcome?' ・ '+e.outcome:'');
@@ -441,6 +471,7 @@ export function createCombat({element:el, update, jump, clock:stamp}) {
     return (view==='defense'?e.defense+' × '+e.attack:e.attack+' × '+e.defense)+'　'+e.result;
   }
   function info(e) {
+    if(view==='moves') return moveInfo(e);
     if(view==='setplays') return ['R'+e.round+'　'+e.finisher+'　'+e.frames+(e.scenario==='端柔道'?' ・ 端柔道':''),
       e.entry+' ・ '+e.attack+timing(e.attack_timing)+' × '+e.defense+'　'+e.result];
     if(view==='rates') return ['R'+e.round+'　'+e.trial,e.note];
@@ -457,7 +488,9 @@ export function createCombat({element:el, update, jump, clock:stamp}) {
     const badges=el('div','','rv-metrics');
     root.append(top,el('h2',heading(e)),badges);
     badges.append(el('span',e.zone||'位置不明'));
-    if(view==='setplays') {
+    if(view==='moves') {
+      moveDetail(e,{el,button,badges,root,navigate:m=>focus('',m)});
+    } else if(view==='setplays') {
       explain(e,{root,badges,el,button,jump,stamp});
     } else if(view==='rates') {
       badges.append(el('span',e.trial),el('span',e.outcome));
@@ -496,10 +529,15 @@ export function createCombat({element:el, update, jump, clock:stamp}) {
   }
   return {
     get view(){return view;},get rows(){return rows;},
-    load(next,requested) {
+    get totalCount(){return view==='moves'?moveSet().length:rows.length;},
+    get unrecorded(){return view==='moves'&&!records.rounds.length;},
+    get pendingOnly(){return view==='moves'&&picks.focus==='発動保留';},
+    load(next,requested,sidecars={rounds:[],errors:[]}) {
+      records=sidecars;
       doc=next; log=combatLog(next); metric=doc.combat?'hp_loss':'damage';
       switchView(requested || view);
     },
+    showPending(e) {focus('発動保留',e);},
     render,heading,info,detail
   };
 }

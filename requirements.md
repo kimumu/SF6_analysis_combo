@@ -12,6 +12,10 @@
 | 検査と保存 | `review_quality.py`、`codex_reviews.py`、`io/export.py` | 下書きを組み立て、形式・体力収支・件数・関連IDを検査し、試合単位でJSONを保存する |
 | 表示と再生 | `app.py`、`app_reviews.html`、`app_ui.js`、`app_reviews.js` | 受付、試合一覧、元動画の再生、解説、JSONの読み込みと書き出し |
 | 集計 | `app_combat.js`、`app_setplay.js`、`app_compare.js` | 1試合の明細と複数試合の比較、表示中の結果のCSV出力 |
+| 技振り・間合い | `move_logs.py`、`app_moves.js` | [ラウンド別の技振り](docs/moves.md)の検査、距離帯と結果の集計、前後の技への移動 |
+| 技振りの下書きと照合 | `move_review.py`、`move_audit.py`、`move_view.html` | アプリと共通の検査、保留からの再開、CSV・単独閲覧用HTML出力 |
+| フレーム確認の補助 | `move_frames.py` | 赤い持続表示の候補時刻と床目盛りの再計測 |
+| 保存先の解決 | `locations.py` | アプリ・受付CLI・技振りの保存先を同じローカル設定から決定 |
 
 ### 守るべき動作
 
@@ -23,7 +27,7 @@
 
 ### ローカルのデータ
 
-`analysis/app_runs/` を基準にする。受付IDと元動画のSHA-256は用途が異なる。
+技振りは `move_logs/<原本SHA-256>/moves-r<R番号>.json` から読み取る。試合JSONと分離し、集計用の要約取得にも含めない。以下の表は `analysis/app_runs/` を基準にする。受付IDと元動画のSHA-256は用途が異なる。
 
 | パス | 内容 |
 | --- | --- |

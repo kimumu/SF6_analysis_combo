@@ -1,6 +1,7 @@
 // Codex reviews use seconds in the original video. They never require a frame job.
 import {createCombat, combatCsvRows, inZone} from './app_combat.js';
 import {createComparison} from './app_compare.js';
+import {moveStart} from './app_moves.js';
 const $ = id => document.getElementById(id);
 function element(tag, text = '', className = '') {
   const node = document.createElement(tag);
@@ -288,9 +289,9 @@ export function createReviews({api, token}) {
   const combat = createCombat({element, clock, jump:(e,time)=>{
     select(e,true,time);
     if (video.getAttribute('src')) video.scrollIntoView?.({block:'center'});
-  }, update:changed => {
+  }, update:(changed,preferred) => {
     if (changed && combat.view === 'events') reset();
-    else render();
+    else render(preferred);
   }});
   const comparisonPanel=createComparison({element,clock,api,
     jump:(id,view,start,index)=>openMatch(id,null,start,view,index,null,true),
@@ -334,7 +335,7 @@ export function createReviews({api, token}) {
     $('rvPlay').textContent = '区間再生';
   }
   function showTime(t) {
-    $('rvClock').textContent = clock(t);
+    $('rvClock').textContent = combat.view==='moves' ? t.toFixed(2)+'秒' : clock(t);
     pointer.style.left = Math.min(100, 100 * t / doc.duration_s) + '%';
   }
   function describe(e) {
@@ -365,7 +366,7 @@ export function createReviews({api, token}) {
       detail.append(link);
     }
   }
-  function select(e, seek = true, at = e?.start_s) {
+  function select(e, seek = true, at = e && combat.view==='moves' ? moveStart(e) : e?.start_s) {
     if (seek) pause();
     selected = e;
     const index = visible.indexOf(e);
@@ -377,7 +378,11 @@ export function createReviews({api, token}) {
       if (e) parent.children[index].setAttribute('aria-current', 'true');
     }
     describe(e);
-    if (!e) return;
+    if (!e) {
+      if (seek && doc && ($('rvBatch').hidden || !location.hash.startsWith('#series=')))
+        history.replaceState(null, '', '#review='+doc.video_sha256+'&view='+combat.view+'&split=1');
+      return;
+    }
     clipStart = at;
     const row = list.children[index], box = row.getBoundingClientRect(), view = list.getBoundingClientRect();
     if (box.top < view.top || box.bottom > view.bottom) list.scrollTop += box.top - view.top - 8;
@@ -398,9 +403,14 @@ export function createReviews({api, token}) {
       rating:$('rvRating').value, zone:$('rvZone').value, query:$('rvSearch').value, pairs:$('rvCompare').checked ? pairs : null});
     list.replaceChildren();
     track.replaceChildren();
-    $('rvCount').textContent = visible.length + ' / ' + combat.rows.length + ' 件';
-    $('rvCsv').disabled = !visible.length;
-    if (!visible.length) list.append(element('p','該当する場面がありません。絞り込みを解除してください。'));
+    if (combat.view==='moves') $('rvHeading').textContent = combat.pendingOnly ? '発動保留（集計外）' : '技振り明細';
+    $('rvCount').textContent = combat.unrecorded ? '記録なし' : visible.length + ' / ' + combat.totalCount + ' 件';
+    $('rvCsv').disabled = !visible.length || combat.pendingOnly;
+    if (!visible.length) {
+      const message=combat.unrecorded?'この試合で表示できる技振り記録はありません。':
+        !combat.totalCount?'表示できる明細がありません。':'該当する場面がありません。絞り込みを解除してください。';
+      list.append(element('p',message));
+    }
     for (const e of visible) {
       const row = element('button', '', 'rv-row'), body = element('span');
       if (detailed()) {
@@ -444,6 +454,8 @@ export function createReviews({api, token}) {
   function sync() {
     if (!doc || !video.readyState || video.seeking) return;
     let t = video.currentTime;
+    // A preceding jab can overlap the half-second lead-in of the selected move.
+    const leadIn = combat.view==='moves' && selected && t>=clipStart-.001 && t<selected.start_s;
     if (clipping && selected && t >= selected.end_s) {
       if ($('rvLoop').checked) t = clipStart;
       else {
@@ -451,7 +463,7 @@ export function createReviews({api, token}) {
         pause();
       }
       video.currentTime = t;
-    } else if (!clipping && $('rvFollow').checked && (!video.paused || clipEnd === null || Math.abs(t - clipEnd) > 0.001)) {
+    } else if (!leadIn && !clipping && $('rvFollow').checked && (!video.paused || clipEnd === null || Math.abs(t - clipEnd) > 0.001)) {
       clipEnd = null;
       // Keep the chosen side of a simultaneous trade while both intervals overlap.
       const current = selected && selected.start_s <= t && t < selected.end_s ? selected :
@@ -515,7 +527,7 @@ export function createReviews({api, token}) {
       const previous = split ? null : (legacy && legacy.start_s===start ? legacy : oldRows?.find(r=>r.start_s===start));
       if(previous?.side==='被') requestedView='taken';
       if(previous?.role==='守り') requestedView='defense';
-      combat.load(doc,comparison ? 'events' : requestedView);
+      combat.load(doc,comparison ? 'events' : requestedView,data.move_logs);
       selected = null;
       $('rvEmpty').hidden = true;
       $('rvBody').hidden = false;
@@ -526,7 +538,9 @@ export function createReviews({api, token}) {
       source(attachments.get(id) || (data.available && '/api/video?review=' + id + '&token=' + encodeURIComponent(token)));
       const target = combat.rows.find(e => comparison ? e.comparison === comparison : e.start_s === start);
       const indexed = detailed() ? combat.rows[Number(rowIndex)] : null;
-      reset(indexed && indexed.start_s===start ? indexed : target || combat.rows[0]);
+      const preferred=indexed && indexed.start_s===start ? indexed : target;
+      if(combat.view==='moves' && preferred?.pending) combat.showPending(preferred);
+      else reset(preferred || combat.rows[0]);
       if (at!=null && selected && Number(at)<selected.end_s &&
           ((combat.view==='burnouts' && Number(at)>=0) ||
            (combat.view==='setplays' && selected.source?.start_s===Number(at))))
@@ -541,11 +555,12 @@ export function createReviews({api, token}) {
       const data = await (await api('/api/reviews')).json();
       if (stopped) return;
       catalog = data.items;
-      $('rvMatch').replaceChildren(...catalog.map(item => new Option(item.role + ' ｜ ' + item.title, item.video_sha256)));
+      $('rvMatch').replaceChildren(...catalog.map(item => new Option(item.role + ' ｜ ' + item.title+(item.has_moves?'　[技振り]':''), item.video_sha256)));
       $('rvMatch').disabled = !catalog.length;
       const fragment = new URLSearchParams(location.hash.slice(1));
       const requested = id || fragment.get('review');
-      const match = catalog.find(item => item.video_sha256 === requested);
+      const match = catalog.find(item => item.video_sha256 === requested)
+        || (!requested && fragment.get('view')==='moves' && catalog.find(item=>item.has_moves));
       $('cpOpen').disabled=!catalog.length;
       if (catalog.length && (compare || (!id && fragment.get('view')==='compare'))) await openComparison();
       else if (catalog.length) await openMatch((match || catalog[0]).video_sha256, null,

@@ -16,6 +16,7 @@ wheels/
 
 # Local replay inputs, review results, temporary data, and credentials
 /analysis/
+/move_logs/
 /videos/
 /capture_samples/
 /datasets/
@@ -43,3 +44,8 @@ wheels/
 .idea/
 Thumbs.db
 Desktop.ini
+
+# Optional interpreter for an existing local environment
+/python.local.txt
+/moves-r*.json
+/moves-r*.html

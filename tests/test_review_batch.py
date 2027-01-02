@@ -173,6 +173,10 @@ def test_one_request_produces_separate_match_results(tmp_path):
     scoped = next_clip(library, key, [3])
     assert scoped["clip"]["number"] == 3
     assert "--only 3" in scoped["task"]
+    chosen = next_clip(library, key, [3], move_logs=tmp_path / "other")
+    assert Path(chosen["move_dir"]) == tmp_path / "other" / chosen["clip"]["video_sha256"]
+    assert "docs/moves.md" in chosen["task"] and str(tmp_path / "other") in chosen["task"]
+    assert "docs/moves.md" in progress(library, key)["prompt"]
     assert Path(scoped["draft_dir"]).parts[-2:] == (key, "3")
     with pytest.raises(ValueError):
         next_clip(library, key, [0])

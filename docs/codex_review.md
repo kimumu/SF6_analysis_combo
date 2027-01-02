@@ -55,7 +55,7 @@ Codexが登録したらブラウザーを更新します。過去のファイル
 
 アプリはプロジェクトの `videos`、ユーザーの `Videos/Captures` と `Videos/Captures/SF6`、受付や登録で記録した元動画の場所を順に探し、SHA-256を照合します。別の場所や別名の同じファイルは **元動画を選び直す** でこのタブに限り参照できます。大きな録画は自動照合できる場所に置くとブラウザーでの照合用メモリを節約できます。
 
-解析結果は `analysis/app_runs/codex_reviews/<SHA-256>.json` に動画ごとに1件保存します。同じ動画で内容を更新すると以前のJSONは `history` に残ります。戻すには以前のファイルを読み込んでください。
+両者の[技振り](moves.md)は原本とR別に保管します。試合の解析結果はデータ保存先の `analysis/app_runs/codex_reviews/<SHA-256>.json` に動画ごとに1件保存します。同じ動画で内容を更新すると以前のJSONは `history` に残ります。戻すには以前のファイルを読み込んでください。
 
 ## Codex向けデータ仕様
 
@@ -82,6 +82,7 @@ print(source.name, inspect_clip(source))  # SHA-256、秒数
 ```python
 from pathlib import Path
 from sf6_analysis.codex_reviews import ReviewLibrary
+from sf6_analysis.locations import locations
 from sf6_analysis.review_batch import inspect_clip
 from sf6_analysis.review_quality import read_draft
 
@@ -91,7 +92,8 @@ digest, duration = inspect_clip(source)
 if (doc["video_name"] != source.name or doc["video_sha256"] != digest
         or abs(doc["duration_s"] - duration) > 0.5):
     raise ValueError("元動画と下書きが一致しません")
-library = ReviewLibrary("analysis/app_runs", [Path("videos"), source.parent])
+data_root, _ = locations()
+library = ReviewLibrary(data_root / "analysis/app_runs", [data_root / "videos", source.parent])
 key = library.save(doc, require_full=True)
 library.remember_video(key, source.resolve())
 ```

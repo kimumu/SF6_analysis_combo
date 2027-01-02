@@ -15,8 +15,8 @@ from .codex_reviews import DIGEST, ReviewLibrary
 from .review_quality import quality_issues, read_draft, require_quality
 from .io.export import write_json_atomic
 from .provenance import file_hash, json_hash
+from .locations import ROOT, locations
 
-ROOT = Path(__file__).resolve().parents[1]
 DEFAULT = Path.home() / "Videos" / "Captures"
 AUTO_REPLAYS = DEFAULT / "SF6"
 GAME_REPLAYS = Path.home() / "Videos" / "Street Fighter 6"
@@ -119,7 +119,7 @@ def hold(reviews, key, number, reason):
     write_json_atomic(path, {"reason": reason.strip()})
 
 
-def progress(reviews, key=None):
+def progress(reviews, key=None, *, move_logs=None):
     if key is None:
         last = reviews.folder.parent / "last_series.json"
         if not last.exists():
@@ -148,7 +148,7 @@ def progress(reviews, key=None):
         rows.append(dict(clip, status=status, reason=reason))
     return {**job, "batch": key, "clips": rows, "done": done, "held": held,
             "pending": len(rows) - done - held, "duration_s": sum(c["duration_s"] for c in rows),
-            "prompt": request_text(ROOT, key) if done + held < len(rows) else ""}
+            "prompt": request_text(ROOT, key, move_logs) if done + held < len(rows) else ""}
 
 
 def checked_source(job, clip):
@@ -160,8 +160,8 @@ def checked_source(job, clip):
     return path
 
 
-def next_clip(reviews, key, numbers=None):
-    state = progress(reviews, key)
+def next_clip(reviews, key, numbers=None, *, move_logs=None):
+    state = progress(reviews, key, move_logs=move_logs)
     if numbers is not None and (not numbers or any(type(i) is not int or not 1 <= i <= len(state["clips"])
                                                   for i in numbers)):
         raise ValueError("受付番号を確認してください。")
@@ -176,7 +176,8 @@ def next_clip(reviews, key, numbers=None):
     return {k: state[k] for k in ("batch", "folder", "player", "role", "character", "done", "held", "pending")} | {
         "clip": item, "path": path, "error": error,
         "draft_dir": str(reviews.folder.parent / "drafts" / key / str(item["number"])) if item else None,
-        "task": single_request(key, item["number"]) if item and path else None}
+        "move_dir": str((move_logs or ROOT / "move_logs") / item["video_sha256"]) if item and path else None,
+        "task": single_request(key, item["number"], move_logs) if item and path else None}
 
 
 def prepare(reviews, folder, *, role="自分", player="自動", character="舞", sf6_only=True,
@@ -240,15 +241,22 @@ def prepare(reviews, folder, *, role="自分", player="自動", character="舞",
     return {"folder": str(directory), "items": report, "pending": len(clips), "batch": key}
 
 
-def single_request(key, number):
-    return (f"$sf6-replay-review で受付ID {key} の番号 {number} だけを担当。"
+def _guide(root, move_logs):
+    return (f"$sf6-replay-review で {root} を作業フォルダとし、この中の skills/sf6-replay-review/SKILL.md と "
+            "docs/review_batch.md を読み、同梱の手順に従ってください。"
+            f"docs/moves.md に従って両者の技振り・始動距離・空振り・打ち返しを {move_logs or root / 'move_logs'} "
+            "の下に原本SHA-256別・ラウンド別に保存し、試合JSONに混ぜず保留件数と一緒に報告してください。")
+
+
+def single_request(key, number, move_logs=None):
+    return (_guide(ROOT, move_logs) + f"受付ID {key} の番号 {number} だけを担当。"
             f"python -m sf6_analysis.review_batch next {key} --only {number} で対象を再確認し、docs/review_quality.md に従う。"
-            "元動画の各Rを個別に確認して指定されたdraft_dirへ保存。checkで不一致を再検査する。"
-            "登録・保留・別の動画の処理はせず、番号・検査結果・未解決の時刻のみ返してください。")
+            "元動画の各Rを個別に確認して試合の下書きはdraft_dir、技振りは指定の原本別フォルダへ保存。"
+            "checkで不一致を再検査する。登録・保留・別の動画の処理はせず、番号・検査結果・未解決の時刻と技振りの結果を返してください。")
 
 
-def request_text(root, key):
-    return (f"$sf6-replay-review で {root} の docs/review_batch.md に従い、受付ID {key} の待機中の動画を最後まで順に直接解析してください。"
+def request_text(root, key, move_logs=None):
+    return (_guide(Path(root), move_logs) + f"受付ID {key} の待機中の動画を最後まで順に直接解析してください。"
             "docs/review_quality.md の単独解析と同じ基準を適用。履歴を引き継がないサブエージェントを"
             "使える場合は1本ずつ別の担当に依頼し、使えない場合も1本ずつ各Rの下書きを保存してください。"
             "舞は docs/mai_setplay.md に従い、セットプレイ選択を中央・端別に記録してください。"
@@ -301,6 +309,7 @@ def register(reviews, key, result):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     commands = cli.add_subparsers(dest="command", required=True)
+    commands.add_parser("paths", help="試合と技振りの保存先を確認")
     scan = commands.add_parser("scan")
     scan.add_argument("folder", type=Path, nargs="?", default=DEFAULT)
     scan.add_argument("--role", choices=["自分", "プロ", "その他"], default="自分")
@@ -333,17 +342,20 @@ def main():
     save.add_argument("id")
     save.add_argument("result", type=Path)
     args = cli.parse_args()
-    reviews = ReviewLibrary(ROOT / "analysis" / "app_runs", [ROOT / "videos", DEFAULT, AUTO_REPLAYS])
     try:
-        if args.command == "scan":
+        data, moves = locations(ROOT)
+        reviews = ReviewLibrary(data / "analysis" / "app_runs", [data / "videos", DEFAULT, AUTO_REPLAYS])
+        if args.command == "paths":
+            result = {"project": str(ROOT), "reviews": str(reviews.folder), "move_logs": str(moves)}
+        elif args.command == "scan":
             result = prepare(reviews, str(args.folder.absolute()), role=args.role, player=args.player,
                              character=args.character, sf6_only=not args.all_names, recorded_on=args.date)
             if result["batch"]:
-                result["prompt"] = request_text(ROOT, result["batch"])
+                result["prompt"] = request_text(ROOT, result["batch"], moves)
         elif args.command == "queue":
-            result = progress(reviews, queue(reviews, args.id, args.only))
+            result = progress(reviews, queue(reviews, args.id, args.only), move_logs=moves)
         elif args.command == "status":
-            result = progress(reviews, args.id)
+            result = progress(reviews, args.id, move_logs=moves)
         elif args.command == "media":
             from .review_media import make_proxy
             job = pending(reviews, args.id, [args.number])
@@ -357,12 +369,12 @@ def main():
             errors = quality_issues(doc)
             result = {"ok": not errors, "video_sha256": doc["video_sha256"], "issues": errors}
         elif args.command == "next":
-            result = next_clip(reviews, args.id, args.only)
+            result = next_clip(reviews, args.id, args.only, move_logs=moves)
         elif args.command in ("hold", "retry"):
             if args.command == "hold" and not args.reason.strip():
                 raise ValueError("保留理由が必要です。")
             hold(reviews, args.id, args.number, args.reason if args.command == "hold" else "")
-            result = next_clip(reviews, args.id)
+            result = next_clip(reviews, args.id, move_logs=moves)
         elif args.command == "pending":
             result = pending(reviews, args.id, args.only)
         else:
